@@ -30,6 +30,7 @@ interface StockItem {
   productId: number;
   productName: string;
   quantity: number;
+  price?: number | null;
   minStockLevel: number;
   isAvailable: boolean;
   color?: string | null;
@@ -46,6 +47,7 @@ interface StockFormData {
   color: string | null;
   size: string | null;
   quantity: number;
+  price: number | null;
   minStockLevel: number;
 }
 
@@ -65,12 +67,14 @@ export default function AdminStock() {
   const [dialogSuccess, setDialogSuccess] = useState('');
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
   const [editQuantity, setEditQuantity] = useState<number>(0);
+  const [editPrice, setEditPrice] = useState<number | null>(null);
   const [formData, setFormData] = useState<StockFormData>({
     productId: 0,
     productName: '',
     color: null,
     size: null,
     quantity: 0,
+    price: null,
     minStockLevel: 10,
   });
 
@@ -175,6 +179,7 @@ export default function AdminStock() {
       color: null,
       size: null,
       quantity: 0,
+      price: null,
       minStockLevel: 0, // Default value, not shown to user
     });
     setShowCreateDialog(true);
@@ -184,6 +189,17 @@ export default function AdminStock() {
     // Validate that quantity is set
     if (formData.quantity <= 0) {
       setDialogError(locale === 'ru' ? 'Введите количество больше 0' : locale === 'uz' ? 'Miqdorni kiriting 0 dan ko\'p' : 'Enter quantity greater than 0');
+      return;
+    }
+
+    if (formData.price != null && formData.price < 0) {
+      setDialogError(locale === 'ru' ? 'Цена не может быть отрицательной' : locale === 'uz' ? 'Narx manfiy bo\'lmasligi kerak' : 'Price cannot be negative');
+      return;
+    }
+
+    // Validate price if provided
+    if (formData.price != null && formData.price < 0) {
+      setDialogError(locale === 'ru' ? 'Цена не может быть отрицательной' : locale === 'uz' ? 'Narx manfiy bo\'lmasligi kerak' : 'Price cannot be negative');
       return;
     }
 
@@ -206,6 +222,7 @@ export default function AdminStock() {
           color: null,
           size: null,
           quantity: 0,
+          price: null,
           minStockLevel: 10,
         });
         setDialogSuccess('');
@@ -256,7 +273,7 @@ export default function AdminStock() {
       const params = [color_param, size_param].filter(Boolean).join('&');
       const url = `/api/admin/stock/${productId}${params ? '?' + params : ''}`;
       
-      await api.put(url, { quantity: editQuantity });
+      await api.put(url, { quantity: editQuantity, price: editPrice });
       setEditingVariantId(null);
       await fetchStock();
     } catch (err) {
@@ -388,6 +405,9 @@ export default function AdminStock() {
                   <TableHead>{locale === 'ru' ? 'Категория' : locale === 'uz' ? 'Kategoriya' : 'Category'}</TableHead>
                   <TableHead>{locale === 'ru' ? 'Вариант' : locale === 'uz' ? 'Variant' : 'Variant'}</TableHead>
                   <TableHead className="text-right">
+                    {locale === 'ru' ? 'Цена' : locale === 'uz' ? 'Narx' : 'Price'}
+                  </TableHead>
+                  <TableHead className="text-right">
                     {locale === 'ru' ? 'Количество' : locale === 'uz' ? 'Miqdori' : 'Qty'}
                   </TableHead>
                   <TableHead>{locale === 'ru' ? 'Статус' : locale === 'uz' ? 'Status' : 'Status'}</TableHead>
@@ -397,7 +417,7 @@ export default function AdminStock() {
               <TableBody>
                 {filteredItems.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-gray-500 py-8">
+                    <TableCell colSpan={7} className="text-center text-gray-500 py-8">
                       {locale === 'ru' ? 'Предметы не найдены' : locale === 'uz' ? 'Mahsulotlar topilmadi' : 'No items found'}
                     </TableCell>
                   </TableRow>
@@ -432,7 +452,7 @@ export default function AdminStock() {
                       <TableRow key={item.id}>
                         <TableCell className="font-medium">{getItemName(item)}</TableCell>
                         <TableCell className="text-sm">{item.category}</TableCell>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={4}>
                           <div className="space-y-2">
                             {variants.map((variant, idx) => {
                               const isLowStock = variant.quantity < variant.minStockLevel;
@@ -453,6 +473,17 @@ export default function AdminStock() {
                                         onChange={(e) => setEditQuantity(parseInt(e.target.value) || 0)}
                                         className="h-7 w-20"
                                       />
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        value={editPrice ?? ''}
+                                        onChange={(e) => {
+                                          const value = e.target.value;
+                                          setEditPrice(value === '' ? null : Number(value));
+                                        }}
+                                        className="h-7 w-28"
+                                        placeholder={locale === 'ru' ? 'Цена' : locale === 'uz' ? 'Narx' : 'Price'}
+                                      />
                                       <Button
                                         size="sm"
                                         variant="default"
@@ -472,6 +503,9 @@ export default function AdminStock() {
                                     </>
                                   ) : (
                                     <>
+                                      <span className="min-w-[80px] text-sm text-slate-700">
+                                        {variant.price != null ? `${variant.price.toLocaleString()} UZS` : '—'}
+                                      </span>
                                       <span className={isLowStock ? 'text-orange-600 font-semibold min-w-[50px]' : 'min-w-[50px]'}>
                                         {variant.quantity}
                                       </span>
@@ -484,6 +518,7 @@ export default function AdminStock() {
                                         onClick={() => {
                                           setEditingVariantId(variantIdStr);
                                           setEditQuantity(variant.quantity);
+                                          setEditPrice(variant.price ?? null);
                                         }}
                                         className="h-7"
                                       >
@@ -634,6 +669,22 @@ export default function AdminStock() {
                   placeholder={locale === 'ru' ? 'Введите количество' : locale === 'uz' ? 'Miqdorni kiriting' : 'Enter quantity'}
                   value={formData.quantity || ''}
                   onChange={e => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })}
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">
+                  {locale === 'ru' ? 'Цена' : locale === 'uz' ? 'Narx' : 'Price'}
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder={locale === 'ru' ? 'Введите цену' : locale === 'uz' ? 'Narxni kiriting' : 'Enter price'}
+                  value={formData.price ?? ''}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setFormData({ ...formData, price: value === '' ? null : Number(value) });
+                  }}
                   className="mt-1"
                 />
               </div>

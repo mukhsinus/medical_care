@@ -31,12 +31,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
 
-console.log({
-  CLICK_SERVICE_ID: process.env.CLICK_SERVICE_ID,
-  CLICK_MERCHANT_ID: process.env.CLICK_MERCHANT_ID,
-  CLICK_SECRET_KEY: !!process.env.CLICK_SECRET_KEY,
-  CLICK_TEST_MODE: process.env.CLICK_TEST_MODE
-});
+
 
 
 /* -------------------------
@@ -100,7 +95,6 @@ let authRoutes, userRoutes, paymentRoutes, paycomRoutes, mockRoutes;
 
 try {
   authRoutes = require("./routes/auth");
-  console.log("[ROUTES] ✅ auth loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ auth failed:", e.message);
   process.exit(1);
@@ -108,7 +102,6 @@ try {
 
 try {
   userRoutes = require("./routes/user");
-  console.log("[ROUTES] ✅ user loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ user failed:", e.message);
   process.exit(1);
@@ -116,7 +109,6 @@ try {
 
 try {
   paymentRoutes = require("./routes/payment");
-  console.log("[ROUTES] ✅ payment loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ payment failed:", e.message);
   process.exit(1);
@@ -124,7 +116,6 @@ try {
 
 try {
   paycomRoutes = require("./routes/paycomWebhook");
-  console.log("[ROUTES] ✅ paycom loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ paycom failed:", e.message);
   process.exit(1);
@@ -133,7 +124,6 @@ try {
 let uzumRoutes;
 try {
   uzumRoutes = require("./routes/uzumWebhook");
-  console.log("[ROUTES] ✅ uzum loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ uzum failed:", e.message);
   process.exit(1);
@@ -142,7 +132,6 @@ try {
 let adminRoutes;
 try {
   adminRoutes = require("./routes/admin");
-  console.log("[ROUTES] ✅ admin loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ admin failed:", e.message);
   process.exit(1);
@@ -151,7 +140,6 @@ try {
 let stockRoutes;
 try {
   stockRoutes = require("./routes/stock");
-  console.log("[ROUTES] ✅ stock loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ stock failed:", e.message);
   process.exit(1);
@@ -159,7 +147,6 @@ try {
 
 try {
   mockRoutes = require("./routes/mock");
-  console.log("[ROUTES] ✅ mock loaded");
 } catch (e) {
   console.error("[ROUTES] ❌ mock failed:", e.message);
   process.exit(1);
@@ -197,17 +184,13 @@ app.use((err, req, res, next) => {
    404 handler
 ------------------------- */
 app.use((req, res) => {
-  console.warn(`[404] ${req.method} ${req.path}`);
   res.status(404).json({ error: "Not Found" });
 });
 
 /* -------------------------
    Start server
 ------------------------- */
-const server = app.listen(PORT, "0.0.0.0", () => {
-  console.log(`[START] Server running on 0.0.0.0:${PORT}`);
-  console.log(`[ENV] ${NODE_ENV}`);
-});
+const server = app.listen(PORT, "0.0.0.0", () => {});
 
 /* ======================== CATCH UNHANDLED ERRORS ======================== */
 process.on("uncaughtException", (error) => {
@@ -225,14 +208,12 @@ process.on("unhandledRejection", (reason, promise) => {
 ------------------------- */
 (async () => {
   try {
-    console.log("[MONGO] Connecting...");
     await mongoose.connect(MONGO_URI, {
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
       retryWrites: true,
       w: "majority",
     });
-    console.log("✅ MongoDB connected successfully");
   } catch (error) {
     console.error("❌ MongoDB connection failed:", error.message);
     console.error("MONGO_URI:", MONGO_URI);
@@ -245,10 +226,8 @@ process.on("unhandledRejection", (reason, promise) => {
    Graceful shutdown
 ------------------------- */
 process.on("SIGTERM", () => {
-  console.log("[SHUTDOWN] SIGTERM received");
   server.close(() => {
     mongoose.connection.close(false, () => {
-      console.log("[SHUTDOWN] Mongo closed");
       process.exit(0);
     });
   });

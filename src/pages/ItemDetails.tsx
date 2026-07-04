@@ -136,6 +136,7 @@ export default function ItemDetails() {
     item?.colors?.[0] ?? null
   );
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
+  const [variantPrice, setVariantPrice] = useState<number | null>(null);
 
   // Memoize derived values
   const name = useMemo(
@@ -168,6 +169,45 @@ export default function ItemDetails() {
         : [],
     [item?.imageBases, item?.imageBase]
   );
+
+  const fallbackPrice = useMemo(
+    () => (selectedSizeKey && item?.sizePrices?.[selectedSizeKey]) || item?.price || 0,
+    [item, selectedSizeKey]
+  );
+
+  const effectivePrice = variantPrice != null ? variantPrice : fallbackPrice;
+
+  useEffect(() => {
+    if (!item) {
+      setVariantPrice(null);
+      return;
+    }
+
+    let isActive = true;
+    const loadVariantPrice = async () => {
+      try {
+        const params = new URLSearchParams();
+        if (selectedColorKey) params.append("color", selectedColorKey);
+        if (selectedSizeKey) params.append("size", selectedSizeKey);
+
+        const stockRes = await api.get(`/api/stock/check/${item.id}?${params.toString()}`);
+        if (!isActive) return;
+
+        const price = stockRes.data?.price;
+        setVariantPrice(price != null ? Number(price) : null);
+      } catch (err) {
+        if (isActive) {
+          setVariantPrice(null);
+        }
+      }
+    };
+
+    loadVariantPrice();
+
+    return () => {
+      isActive = false;
+    };
+  }, [item, selectedColorKey, selectedSizeKey]);
 
   // Swipe handling for image gallery
   const touchStartX = useRef<number | null>(null);
@@ -264,10 +304,6 @@ export default function ItemDetails() {
       mainImage = fallback || "";
     }
 
-    // Compute price according to selected size (if provided in data)
-    const displayedPrice =
-      (selectedSizeKey && item.sizePrices?.[selectedSizeKey]) || item.price || 0;
-
     // ============= CHECK STOCK BEFORE ADDING =============
     try {
       const params = new URLSearchParams();
@@ -310,7 +346,7 @@ export default function ItemDetails() {
         id: variantId,
         name: displayName,
         description: desc,
-        price: displayedPrice,
+        price: effectivePrice,
         image: mainImage,
       },
       finalQty
@@ -347,6 +383,7 @@ export default function ItemDetails() {
     t.basket?.added_to_basket,
     toast,
     getTranslatedField,
+    effectivePrice,
   ]);
 
   const handleBack = useCallback(() => {
@@ -625,11 +662,7 @@ export default function ItemDetails() {
             <div className="border-t pt-4">
               <span className="text-3xl font-bold text-primary">
                 UZS{" "}
-                {(
-                  (selectedSizeKey && item.sizePrices?.[selectedSizeKey]) ||
-                  item.price ||
-                  0
-                ).toFixed(2)}{" "}
+                {effectivePrice.toFixed(2)}{" "}
                 <span className="text-lg font-normal text-muted-foreground">
                   {t.catalog?.itemDetail?.each || 'each'}
                 </span>

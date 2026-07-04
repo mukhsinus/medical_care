@@ -18,8 +18,6 @@ if (typeof window !== "undefined") {
   API_BASE = "https://api.medicare.uz";
 }
 
-console.log("[API] Using API_BASE:", API_BASE);
-
 if (!API_BASE) {
   throw new Error("API_BASE is not defined");
 }
@@ -164,13 +162,10 @@ api.interceptors.response.use(
       try {
         const refreshToken = getRefreshToken();
         if (!refreshToken || refreshToken === "undefined") {
-          console.log("[INTERCEPTOR] ❌ No refresh token available");
           clearAccessToken();
           clearRefreshToken();
           return Promise.reject(error);
         }
-        
-        console.log("[INTERCEPTOR] Attempting to refresh token...");
         
         // ✅ Send refresh token in body (Safari compatible)
         // Cookies are sent automatically as fallback
@@ -191,8 +186,6 @@ api.interceptors.response.use(
 
         setAccessToken(newAccessToken);
         if (newRefreshToken) setRefreshToken(newRefreshToken);
-        
-        console.log("[INTERCEPTOR] ✅ Token refreshed successfully");
         original.headers.Authorization = `Bearer ${newAccessToken}`;
 
         return api(original);

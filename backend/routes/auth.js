@@ -22,7 +22,6 @@ let uuidReady = false;
 import("uuid").then((module) => {
   uuidv4 = module.v4;
   uuidReady = true;
-  console.log("[AUTH] ✅ UUID module loaded");
 }).catch((err) => {
   console.error("[AUTH] Failed to import uuid:", err);
   // Fallback: create a simple UUID function if import fails
@@ -204,13 +203,9 @@ router.post("/login", async (req, res) => {
     });
 
     if (!user) {
-      console.log("[LOGIN] ❌ User NOT found for identifier:", loginId);
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    console.log("[LOGIN] ✅ User found:", user.email, "Role:", user.role);
-
-    console.log("[LOGIN] 🔐 Comparing password...");
     const ok = await bcrypt.compare(password, user.password);
     
     if (!ok) {

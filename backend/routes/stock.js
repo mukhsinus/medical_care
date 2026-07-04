@@ -48,6 +48,7 @@ router.get("/check/:productId", async (req, res) => {
     return res.json({
       available,
       quantity: stock.quantity,
+      price: stock.price != null ? stock.price : null,
       minStockLevel: stock.minStockLevel,
       message: available 
         ? `${stock.quantity} in stock`

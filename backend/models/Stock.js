@@ -41,6 +41,12 @@ const stockSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // Optional price override for this stock variant
+    price: {
+      type: Number,
+      default: null,
+    },
+
     // Reorder level warning
     minStockLevel: {
       type: Number,

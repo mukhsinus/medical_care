@@ -110,7 +110,6 @@ router.put("/users/:id", async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    console.log("✅ User updated by admin:", req.userId);
     res.json({ message: "User updated successfully", user });
   } catch (err) {
     console.error("❌ Update user error:", err);
@@ -137,7 +136,6 @@ router.delete("/users/:id", async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    console.log("✅ User deleted by admin:", req.userId, "deleted user:", id);
     res.json({ message: "User deleted successfully" });
   } catch (err) {
     console.error("❌ Delete user error:", err);
@@ -164,8 +162,6 @@ router.get("/users/:id", async (req, res) => {
     const orders = await Order.find({ userId: id })
       .sort({ date: -1 })
       .lean();
-
-    console.log(`✅ Admin fetched user details for: ${id}, orders: ${orders.length}`);
 
     res.json({
       user,
@@ -228,7 +224,7 @@ router.get("/stock", async (req, res) => {
  */
 router.post("/stock", async (req, res) => {
   try {
-    const { productId, productName, quantity, minStockLevel, isAvailable, color, size } =
+    const { productId, productName, quantity, minStockLevel, isAvailable, color, size, price } =
       req.body;
 
     if (!productId || productId === undefined) {
@@ -256,6 +252,7 @@ router.post("/stock", async (req, res) => {
       productId,
       productName,
       quantity: quantity || 0,
+      price: price != null ? price : null,
       minStockLevel: minStockLevel || 10,
       isAvailable: isAvailable !== false, // Default true
       color: color || null,
@@ -266,12 +263,6 @@ router.post("/stock", async (req, res) => {
 
     await stock.save();
 
-    // Fetch admin name for logging
-    const admin = await User.findById(req.userId).select('name');
-    const adminName = admin ? admin.name : 'Unknown Admin';
-    const timestamp = new Date().toISOString();
-    const logEntry = `[STOCK CREATE] Timestamp: ${timestamp} | Admin: ${adminName} (${req.userId}) | Product: ${productId} (${productName}) | Variant: Color=${color || 'N/A'}, Size=${size || 'N/A'} | Initial Qty: ${quantity || 0} | Min Stock Level: ${minStockLevel || 10}`;
-    console.log("✅", logEntry);
     res.status(201).json({ message: "Stock entry created", stock });
   } catch (err) {
     console.error("❌ Create stock error:", err);
@@ -289,7 +280,7 @@ router.put("/stock/:productId", async (req, res) => {
   try {
     const { productId } = req.params;
     const { color, size } = req.query;
-    const { quantity, minStockLevel, isAvailable, notes } = req.body;
+    const { quantity, minStockLevel, isAvailable, notes, price } = req.body;
 
     const stock = await Stock.findOne({ 
       productId: parseInt(productId),
@@ -306,10 +297,12 @@ router.put("/stock/:productId", async (req, res) => {
 
     // Store old values for audit log
     const oldQuantity = stock.quantity;
+    const oldPrice = stock.price;
     const oldMinStockLevel = stock.minStockLevel;
     const oldIsAvailable = stock.isAvailable;
     
     if (quantity !== undefined) stock.quantity = quantity;
+    if (price !== undefined) stock.price = price;
     if (minStockLevel !== undefined) stock.minStockLevel = minStockLevel;
     if (isAvailable !== undefined) stock.isAvailable = isAvailable;
     if (notes !== undefined) stock.notes = notes;
@@ -318,23 +311,6 @@ router.put("/stock/:productId", async (req, res) => {
 
     await stock.save();
 
-    // Fetch admin name for logging
-    const admin = await User.findById(req.userId).select('name');
-    const adminName = admin ? admin.name : 'Unknown Admin';
-    const timestamp = new Date().toISOString();
-    const changes = [];
-    if (quantity !== undefined && quantity !== oldQuantity) {
-      changes.push(`Quantity: ${oldQuantity} → ${quantity}`);
-    }
-    if (minStockLevel !== undefined && minStockLevel !== oldMinStockLevel) {
-      changes.push(`Min Stock Level: ${oldMinStockLevel} → ${minStockLevel}`);
-    }
-    if (isAvailable !== undefined && isAvailable !== oldIsAvailable) {
-      changes.push(`Available: ${oldIsAvailable} → ${isAvailable}`);
-    }
-    const changeDetails = changes.length > 0 ? changes.join(" | ") : "No quantity changes";
-    const logEntry = `[STOCK UPDATE] Timestamp: ${timestamp} | Admin: ${adminName} (${req.userId}) | Product: ${productId} | Variant: Color=${color || 'N/A'}, Size=${size || 'N/A'} | Changes: ${changeDetails}`;
-    console.log("✅", logEntry);
     res.json({ message: "Stock updated successfully", stock });
   } catch (err) {
     console.error("❌ Update stock error:", err);

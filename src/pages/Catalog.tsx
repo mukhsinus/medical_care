@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Search, ShoppingBasket } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/CartContext";
+import api from "@/api";
 import {
   Pagination,
   PaginationContent,
@@ -84,6 +85,7 @@ type CatalogCardProps = {
   isRecentlyAdded: boolean;
   getTranslatedField: (key: string) => string;
   onNavigateToItem: (itemId: number) => void;
+  priceLabel: string;
   isLcp?: boolean;
 };
 
@@ -95,6 +97,7 @@ const CatalogCard = memo(
     isRecentlyAdded,
     getTranslatedField,
     onNavigateToItem,
+    priceLabel,
     isLcp = false,
   }: CatalogCardProps) {
     const { locale, t } = useLanguage();
@@ -255,20 +258,7 @@ const CatalogCard = memo(
         {/* Price + Basket Icon */}
         <div className="flex items-center justify-between">
           <span className="font-bold text-primary">
-            {item.sizePrices && Object.keys(item.sizePrices).length > 0
-              ? (() => {
-                  const prices = Object.values(item.sizePrices);
-                  const minPrice = Math.min(...prices).toFixed(2);
-                  const hasMultiplePrices = prices.length > 1;
-                  return locale === "uz"
-                    ? `UZS ${minPrice}${hasMultiplePrices ? ` ${t.catalog.from}` : ""}`
-                    : `${hasMultiplePrices ? `${t.catalog.from} ` : ""}UZS ${minPrice}`;
-                })()
-              : item.price
-              ? locale === "uz"
-                ? `UZS ${item.price.toFixed(2)}`
-                : `UZS ${item.price.toFixed(2)}`
-              : "—"}
+            {priceLabel}
           </span>
           <ShoppingBasket
             className={`h-5 w-5 text-primary transition-opacity ${
@@ -288,6 +278,7 @@ const CatalogCard = memo(
     if (prev.name !== next.name) return false;
     if ((prev.basenames?.length ?? 0) !== (next.basenames?.length ?? 0))
       return false;
+    if (prev.priceLabel !== next.priceLabel) return false;
     if ((prev.isLcp ?? false) !== (next.isLcp ?? false)) return false;
     return true;
   }
@@ -380,6 +371,7 @@ export default function Catalog() {
   const [filteredItems, setFilteredItems] = useState<CatalogItem[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 16;
+  const [livePrices, setLivePrices] = useState<Record<number, { price: number; variantCount: number }>>({});
 
   const [recentlyAddedId, setRecentlyAddedId] = useState<number | null>(null);
   // translation cache to avoid repeated key.split and deep traversal
@@ -389,6 +381,47 @@ export default function Catalog() {
     // clear cache when translations object changes
     translationCache.current = new Map();
   }, [t]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadLivePrices = async () => {
+      try {
+        const productIds = allItems.map((item) => item.id).join(",");
+        const res = await api.get(
+          `/api/stock/catalog-prices?productIds=${encodeURIComponent(productIds)}`
+        );
+
+        if (!isActive) return;
+
+        const nextLivePrices: Record<number, { price: number; variantCount: number }> = {};
+
+        (res.data?.prices || []).forEach((entry: { productId?: number; price?: number | null; variantCount?: number }) => {
+          if (entry?.productId == null || entry.price == null) return;
+
+          const numericPrice = Number(entry.price);
+          if (Number.isNaN(numericPrice)) return;
+
+          nextLivePrices[entry.productId] = {
+            price: numericPrice,
+            variantCount: Math.max(1, Number(entry.variantCount) || 1),
+          };
+        });
+
+        setLivePrices(nextLivePrices);
+      } catch (err) {
+        if (isActive) {
+          setLivePrices({});
+        }
+      }
+    };
+
+    loadLivePrices();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   const getTranslatedField = useCallback(
     (key: string | undefined): string => {
@@ -438,6 +471,32 @@ export default function Catalog() {
     }
     setFilteredItems(list);
   }, [getTranslatedField]);
+
+  const getPriceLabel = useCallback(
+    (item: CatalogItem): string => {
+      const livePrice = livePrices[item.id];
+      const fallbackPrice =
+        item.sizePrices && Object.keys(item.sizePrices).length > 0
+          ? Math.min(...Object.values(item.sizePrices))
+          : item.price ?? null;
+
+      const priceValue = livePrice?.price ?? fallbackPrice;
+
+      if (priceValue == null) return "—";
+
+      const hasMultiplePrices = livePrice
+        ? (livePrice.variantCount ?? 1) > 1
+        : (item.sizePrices && Object.keys(item.sizePrices).length > 1) ||
+          Boolean(item.colors && item.colors.length > 1);
+
+      const formatted = priceValue.toFixed(2);
+
+      return locale === "uz"
+        ? `UZS ${formatted}${hasMultiplePrices ? ` ${t.catalog.from}` : ""}`
+        : `${hasMultiplePrices ? `${t.catalog.from} ` : ""}UZS ${formatted}`;
+    },
+    [livePrices, locale, t.catalog.from]
+  );
 
   // Live filtering - immediate, no debounce
   useEffect(() => {
@@ -668,6 +727,7 @@ export default function Catalog() {
                   isRecentlyAdded={recentlyAddedId === item.id}
                   getTranslatedField={getTranslatedField}
                   onNavigateToItem={navigateToItem}
+                  priceLabel={getPriceLabel(item)}
                   isLcp={isLcp}
                 />
               );

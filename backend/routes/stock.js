@@ -11,11 +11,11 @@ const Stock = require("../models/Stock");
 /**
  * GET /api/stock/check/:productId
  * Check if a product variant is in stock
- * 
+ *
  * Query params:
  * - color: Color variant (optional)
  * - size: Size variant (optional)
- * 
+ *
  * Response: { available: boolean, quantity: number, message: string }
  */
 router.get("/check/:productId", async (req, res) => {
@@ -28,7 +28,6 @@ router.get("/check/:productId", async (req, res) => {
       return res.status(400).json({ error: "Invalid product ID" });
     }
 
-    // Find stock entry
     const stock = await Stock.findOne({
       productId: productIdNum,
       color: color === "null" || color === "" ? null : color,
@@ -39,6 +38,7 @@ router.get("/check/:productId", async (req, res) => {
       return res.json({
         available: false,
         quantity: 0,
+        price: null,
         message: "Product not found",
       });
     }
@@ -50,7 +50,7 @@ router.get("/check/:productId", async (req, res) => {
       quantity: stock.quantity,
       price: stock.price != null ? stock.price : null,
       minStockLevel: stock.minStockLevel,
-      message: available 
+      message: available
         ? `${stock.quantity} in stock`
         : "Out of stock",
     });
@@ -61,17 +61,66 @@ router.get("/check/:productId", async (req, res) => {
 });
 
 /**
+ * GET /api/stock/catalog-prices
+ * Return the current catalog price for each product from stock records.
+ *
+ * Query params:
+ * - productIds: Optional comma-separated list of product IDs to limit the response
+ *
+ * Response: { prices: [{ productId, price, variantCount }] }
+ */
+router.get("/catalog-prices", async (req, res) => {
+  try {
+    const productIds = String(req.query.productIds || "")
+      .split(",")
+      .map((value) => Number(value))
+      .filter((value) => Number.isInteger(value) && value > 0);
+
+    const matchStage = {
+      price: { $ne: null },
+    };
+
+    if (productIds.length > 0) {
+      matchStage.productId = { $in: productIds };
+    }
+
+    const prices = await Stock.aggregate([
+      { $match: matchStage },
+      {
+        $group: {
+          _id: "$productId",
+          price: { $min: "$price" },
+          variantCount: { $sum: 1 },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          productId: "$_id",
+          price: 1,
+          variantCount: 1,
+        },
+      },
+      { $sort: { productId: 1 } },
+    ]);
+
+    res.json({ prices });
+  } catch (err) {
+    console.error("[STOCK CATALOG PRICES]", err.message);
+    res.status(500).json({ error: "Failed to fetch catalog prices" });
+  }
+});
+
+/**
  * GET /api/stock/availability
  * Batch check availability for multiple products
- * 
+ *
  * POST body:
  * [
  *   { productId: 1, color: null, size: "variants.sizes.1ml" },
  *   { productId: 2, color: "variants.colors.red", size: null },
  *   ...
  * ]
- * 
- * Response: Array of { productId, color, size, available, quantity }
  */
 router.post("/availability", async (req, res) => {
   try {
@@ -99,6 +148,7 @@ router.post("/availability", async (req, res) => {
             size: item.size,
             available,
             quantity,
+            price: stock && stock.price != null ? stock.price : null,
           };
         } catch (err) {
           console.error("[STOCK BATCH CHECK]", err.message);
@@ -108,6 +158,7 @@ router.post("/availability", async (req, res) => {
             size: item.size,
             available: false,
             quantity: 0,
+            price: null,
             error: err.message,
           };
         }

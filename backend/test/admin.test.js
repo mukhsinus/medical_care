@@ -63,6 +63,7 @@ test("an order goes its way, the stock follows", async () => {
   r = (await set({ status: "cancelled" })).data.order;
   assert.deepEqual([r.status, r.stockDeducted, await left()], ["cancelled", false, 500]);
   assert.deepEqual(r.history.map((x) => x.status), ["new", "confirmed", "shipped", "paid", "unpaid", "cancelled"]);
+  assert.deepEqual([...new Set(r.history.slice(1).map((x) => x.by))], ["manager"], "the team sees who did it");
   assert.equal((await set({ status: "eaten" })).data.code, "BAD_STATUS");
   assert.equal((await api("GET", "/orders/zzz")).status, 404);
 

@@ -88,17 +88,18 @@ router.get("/orders/:id", async (req, res) => {
 router.patch("/orders/:id", async (req, res) => {
   let order = await orderById(req.params.id);
   const { status, paid, managerNote } = req.body || {};
+  const who = { by: "manager", note: req.user.name };
 
   if (managerNote !== undefined) await Order.updateOne({ _id: order._id }, { $set: { managerNote: clean(managerNote, 2000) } });
 
   if (typeof paid === "boolean" && paid !== orders.isPaid(order)) {
     if (order.providerTransactionId)
       throw new ApiError(409, "PAID_ONLINE", "Оплату и возврат через Payme, Click или Uzum отмечает сама платёжная система");
-    if (paid) await orders.markPaid({ _id: order._id, paymentStatus: order.paymentStatus }, { paymentProvider: "invoice", callbackVerified: false });
+    if (paid) await orders.markPaid({ _id: order._id, paymentStatus: order.paymentStatus }, { paymentProvider: "invoice", callbackVerified: false }, {}, who);
     else
       await Order.updateOne(
         { _id: order._id },
-        { $set: { paymentStatus: "pending" }, $unset: { paidAt: 1 }, $push: { history: { status: "unpaid", by: "manager", at: new Date() } } }
+        { $set: { paymentStatus: "pending" }, $unset: { paidAt: 1 }, $push: { history: { status: "unpaid", ...who, at: new Date() } } }
       );
   }
 
@@ -106,7 +107,7 @@ router.patch("/orders/:id", async (req, res) => {
     if (!["new", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) throw new ApiError(400, "BAD_STATUS", "Такого статуса нет");
     order = await orderById(req.params.id);
     if (status !== order.status) {
-      order = await orders.setStatus(order, status, { by: "manager", note: req.user.name });
+      order = await orders.setStatus(order, status, who);
       orders.notifyClient(order, status);
     }
   }

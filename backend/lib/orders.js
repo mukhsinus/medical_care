@@ -287,13 +287,13 @@ async function setStatus(order, status, { by, note } = {}) {
  * The money has come. `where` must hold the state in which it may come: of two equal
  * calls only one finds the order, so goods are taken and people are told once.
  */
-async function markPaid(where, set = {}, push = {}) {
+async function markPaid(where, set = {}, push = {}, who = { by: "payment" }) {
   const at = new Date();
   const order = await Order.findOneAndUpdate(
     where,
     {
       $set: { paymentStatus: "completed", paidAt: at, callbackVerified: true, ...set },
-      $push: { history: { status: "paid", by: "payment", at }, ...push },
+      $push: { history: { status: "paid", ...who, at }, ...push },
     },
     { returnDocument: "after" }
   );

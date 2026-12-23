@@ -50,6 +50,18 @@ test("accounts of the old site still open, their phones are put right", async ()
   assert.equal((await post("login", { phone: "99 123 45 67", password: "oldpass" })).data.user.name, "Обрезанный");
 });
 
+test("an e-mail saved with capital letters is the same e-mail", async () => {
+  await User.create({ name: "Азиза", phone: "+998907770001", email: "Aziza.K@Mail.uz", password: await login.hash("oldpass") });
+  for (const identifier of ["aziza.k@mail.uz", "Aziza.K@Mail.uz", " AZIZA.K@MAIL.UZ "])
+    assert.equal((await post("login", { identifier, password: "oldpass" })).data.user?.name, "Азиза", identifier);
+  assert.equal((await post("login", { identifier: "azizaxk@mail.uz", password: "oldpass" })).status >= 400, true, "a dot is a dot");
+  const other = await post("signup", { name: "Другая", phone: "907770002", email: "aziza.k@mail.uz", password: "secret1" });
+  assert.deepEqual([other.status, other.data.code], [409, "EMAIL_TAKEN"]);
+  const own = await post("login", { phone: "907770001", password: "oldpass" });
+  const kept = await h.call("PATCH", "/api/user/profile", { name: "Азиза", email: "aziza.k@mail.uz" }, { token: own.data.accessToken });
+  assert.deepEqual([kept.status, kept.data.user.email], [200, "aziza.k@mail.uz"], "its owner may save it again");
+});
+
 test("guessing a password is stopped", async () => {
   await signup("903000001");
   let last;

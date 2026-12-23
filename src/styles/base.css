@@ -393,9 +393,11 @@ dialog::backdrop {
 .foot {
   padding: 72px var(--pad) 40px;
 }
+/* the number is as wide as the text column: 8.52em; 15px are left for a scrollbar */
 .foot-num {
   display: block;
-  font-size: 11.1vw;
+  margin-left: -0.1em;
+  font-size: calc((100vw - 2 * var(--pad) - 15px) * 0.1172);
   font-stretch: 112%;
   font-weight: 800;
   line-height: 1;
@@ -807,7 +809,7 @@ dialog::backdrop {
     padding-bottom: calc(28px + env(safe-area-inset-bottom));
   }
   .foot-num {
-    font-size: 10.6vw;
+    font-size: calc((100vw - 2 * var(--pad)) * 0.1172);
   }
   .foot-row {
     gap: 8px 28px;

@@ -5,7 +5,6 @@ const auth = require("../middleware/auth");
 const login = require("../lib/login");
 const session = require("../lib/session");
 const orders = require("../lib/orders");
-const User = require("../models/User");
 const Order = require("../models/Order");
 const TelegramChat = require("../models/TelegramChat");
 const { ApiError } = require("../lib/errors");
@@ -38,7 +37,7 @@ router.patch("/profile", async (req, res) => {
   }
   if (has("email")) {
     user.email = login.normalizeEmail(body.email) || undefined;
-    if (user.email && (await User.exists({ email: user.email, _id: { $ne: user._id } }))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
+    if (user.email && (await login.findByEmail(user.email, user._id))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
   }
   if (has("phone")) {
     const phone = normalizePhone(body.phone);

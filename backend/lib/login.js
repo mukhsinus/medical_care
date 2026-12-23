@@ -40,6 +40,15 @@ async function findByPhone(input) {
   return null;
 }
 
+/** The old site kept addresses the way they were typed, with capital letters too. */
+async function findByEmail(value, exceptId) {
+  const email = clean(value, 200).toLowerCase();
+  if (!email) return null;
+  const others = exceptId ? { _id: { $ne: exceptId } } : {};
+  const pattern = `^${email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
+  return (await User.findOne({ email, ...others })) || User.findOne({ email: { $regex: pattern, $options: "i" }, ...others });
+}
+
 /** Bring an old record to the common form when its owner logs in. */
 async function repairPhone(user) {
   const phone = normalizePhone(user.phone);
@@ -54,6 +63,7 @@ const checkPassword = (password) => {
 const hash = (password) => bcrypt.hash(password, 10);
 
 async function createUser({ name, phone, password, email, address, company, inn, verified = false }) {
+  if (email && (await findByEmail(email))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
   const user = new User({
     name: clean(name, 120),
     phone,
@@ -84,7 +94,7 @@ const normalizeEmail = (value) => {
 async function findByIdentifier(value) {
   const id = clean(value, 200);
   if (!id) return null;
-  if (id.includes("@")) return (await User.findOne({ email: id.toLowerCase() })) || (await User.findOne({ email: id }));
+  if (id.includes("@")) return findByEmail(id);
   const byPhone = await findByPhone(id);
   if (byPhone) return byPhone;
   const same = await User.find({ name: id }).limit(2);
@@ -227,6 +237,7 @@ async function useLink({ id, token }) {
 module.exports = {
   PASSWORD_MIN,
   findByPhone,
+  findByEmail,
   findByIdentifier,
   repairPhone,
   createUser,

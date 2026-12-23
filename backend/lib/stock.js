@@ -35,11 +35,15 @@ const filterFor = (item) => {
   return v && { productId: v.productId, size: catalog.fullSize(v.size), color: catalog.fullColor(v.color) };
 };
 
+/** Paid on the old site, which took the goods off the shelf itself. Here every payment leaves its date. */
+const takenByOldSite = (order) => order.paymentStatus === "completed" && !order.paidAt;
+
 /**
  * Take the goods of an order off the shelf, once, however many times it is called.
  * What was really taken is kept on every line, so a cancelled order gives back exactly that.
  */
 async function deductStock(order) {
+  if (takenByOldSite(order)) return false;
   const claimed = await Order.updateOne({ _id: order._id, stockDeducted: { $ne: true } }, { $set: { stockDeducted: true } });
   if (!claimed.modifiedCount) return false;
   const set = {};

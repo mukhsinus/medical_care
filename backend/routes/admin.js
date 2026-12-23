@@ -281,7 +281,7 @@ router.put("/users/:id", async (req, res) => {
   }
   if (email !== undefined) {
     user.email = login.normalizeEmail(email) || undefined;
-    if (user.email && (await User.exists({ email: user.email, _id: { $ne: user._id } }))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
+    if (user.email && (await login.findByEmail(user.email, user._id))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
   }
   if (name) user.name = clean(name, 120);
   if (role) user.role = role;

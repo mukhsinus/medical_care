@@ -89,6 +89,22 @@ test("orders are found by number, phone, name and company", async () => {
   assert.equal((await find("", "confirmed")).orders[0].status, "confirmed");
 });
 
+test("goods of an order from the old site leave the shelf once", async () => {
+  await Stock.create({ productId: 58, productName: "Товар без размеров", quantity: 100 });
+  const left = async () => (await Stock.findOne({ productId: 58 })).quantity;
+  const make = (paymentStatus) =>
+    Order.create({ items: [{ productId: "58-nosize-nocolor", name: "Товар", quantity: 20, price: 30000 }], amount: 600000, paymentProvider: "payme", paymentStatus });
+  // paid there: the old server has taken them already
+  const paid = await make("completed");
+  assert.equal((await api("PATCH", `/orders/${paid._id}`, { status: "shipped" })).data.order.status, "shipped");
+  assert.equal((await api("PATCH", `/orders/${paid._id}`, { status: "delivered" })).data.order.status, "delivered");
+  assert.equal(await left(), 100);
+  // left unpaid there, agreed on the phone later
+  const open = await make("pending");
+  assert.equal((await api("PATCH", `/orders/${open._id}`, { status: "confirmed" })).data.order.items[0].deducted, 20);
+  assert.equal(await left(), 80);
+});
+
 test("clients: edit, a login link, protection from locking oneself out", async () => {
   const u = (await call("POST", "/api/auth/signup", { name: "Гульнора", phone: "901000004", password: "secret1" })).data.user;
   assert.equal((await api("GET", "/users?q=гульн")).data.users.length, 1);

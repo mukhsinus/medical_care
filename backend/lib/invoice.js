@@ -24,13 +24,13 @@ const T = {
   uz: {
     invoice: "To‘lov uchun hisob", request: "Buyurtma", from: "sana", buyer: "Xaridor", seller: "Sotuvchi", inn: "STIR", phone: "Telefon",
     address: "Yetkazish manzili", sellerAddress: "Manzil", bank: "Bank", account: "H/r", mfo: "MFO", item: "Mahsulot", qty: "Soni", price: "Narxi", sum: "Summa",
-    total: "Jami", vat: "shu jumladan QQS", currency: "so‘m", toOrder: "buyurtmaga", paid: "TO‘LANGAN", director: "Rahbar", comment: "Izoh",
+    total: "Jami", vat: "shu jumladan QQS", currency: "so‘m", toOrder: "buyurtma asosida", paid: "TO‘LANGAN", director: "Rahbar", comment: "Izoh",
     note: "Bu buyurtma, hisob emas. Rekvizitlar bilan hisobni menejer tasdiqlagandan keyin yuboradi.", page: (a, b) => `${a}-sahifa, jami ${b}`,
   },
   en: {
     invoice: "Invoice", request: "Order request", from: "of", buyer: "Buyer", seller: "Seller", inn: "Tax ID", phone: "Phone",
     address: "Delivery address", sellerAddress: "Address", bank: "Bank", account: "Account", mfo: "Bank code (MFO)", item: "Item", qty: "Qty", price: "Price", sum: "Sum",
-    total: "Total", vat: "including VAT", currency: "UZS", toOrder: "to order", paid: "PAID", director: "Director", comment: "Comment",
+    total: "Total", vat: "including VAT", currency: "UZS", toOrder: "special order", paid: "PAID", director: "Director", comment: "Comment",
     note: "This is a request, not an invoice. A manager sends the invoice with bank details after confirming the order.", page: (a, b) => `Page ${a} of ${b}`,
   },
 };

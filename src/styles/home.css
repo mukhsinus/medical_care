@@ -544,7 +544,8 @@
 }
 .minimum-h {
   padding: 112px var(--pad) 0;
-  font-size: 9.05vw;
+  /* one line in every language: --n is the number of letters */
+  font-size: min(9.05vw, calc(192vw / var(--n)));
   white-space: nowrap;
 }
 .minimum-in {

@@ -21,9 +21,12 @@ export function MinimumBox() {
   const { t, lang } = useLang();
   const shop = useShop();
   const { sum, left, ok, min } = useTotals();
+  const title = t.min.title(money(min, lang));
   return (
     <section className="minimum" id="box">
-      <h2 className="h2 minimum-h">{t.min.title(money(min, lang))}</h2>
+      <h2 className="h2 minimum-h" style={{ "--n": title.length } as CSSProperties}>
+        {title}
+      </h2>
       <div className="minimum-in">
         <div className="crate-wrap">
           <CrateView />

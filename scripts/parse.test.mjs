@@ -59,9 +59,35 @@ const LINES = [
   ["kateter 20G 50 dona", ["24|20g|", "26|20g|", "25|20g|"], 50],
   ["shprits 5 ml 500 ta", ["4|5ml|", "1|5ml|", "2|5ml|", "3|5ml|", "5|5ml|"], 500],
   ["bint 100 dona", ["58||", "56|5m10cm|", "57|5m10cm|", "60|5m10cm|", "61|5m10cm|"], 100],
+  ["shprits 2.5 ml 1000 dona", ["4|2p5ml|", "7|2p5ml|"], 1000],
+  ["insulin shpritsi 100", ["8|1ml12mm|", "9||", "10||"], 100],
+  ["Foley kateteri 16 20 dona", ["32|16chfr|", "33|16chfr|", "31|16chfr|"], 20],
+  ["spirtli salfetka 3 qadoq", ["155||"], 3],
+  ["EDTA probirka 5 qadoq", ["161||"], 5],
+  ["paxta 100 g 20", ["64|100gr|", "65|100gr|", "67|100gr|"], 20],
+  ["skalpel 15 20 dona", ["48|15|"], 20],
+  ["niqob 10 quti", ["182|box50|white", "185||", "186||"], 10],
+  ["qo‘lqop L qora 5 qadoq", ["21|l|black", "20|l|black"], 5],
+  ["kapalak kateter 23G 100", ["27|23g|"], 100],
+  ["termometr 5", ["181||"], 5],
+  ["tonometr 1", ["178||", "179||"], 1],
+  ["steril bo'lmagan bint 7 m x 14 sm 50", ["58||"], 50],
   // English
   ["nitrile gloves M 10 boxes", ["20|m|blue", "20|m|white", "21|m|black", "21|m|blue"], 10],
   ["iv cannula 22G 100 pcs", ["24|22g|", "26|22g|", "25|22g|"], 100],
+  ["syringe 5 ml 1000 pcs", ["4|5ml|", "1|5ml|", "2|5ml|", "3|5ml|", "5|5ml|"], 1000],
+  ["insulin syringes 100", ["8|1ml12mm|", "9||", "10||"], 100],
+  ["foley catheter 16 fr 20", ["32|16chfr|", "33|16chfr|", "31|16chfr|"], 20],
+  ["alcohol wipes 3 packs", ["155||"], 3],
+  ["EDTA tubes 5 packs", ["161||"], 5],
+  ["scalpel 15 20 pcs", ["48|15|"], 20],
+  ["face masks 10 boxes", ["182|box50|white", "185||", "186||"], 10],
+  ["shoe covers 1000", ["73||"], 1000],
+  ["cotton wool 100 g 20", ["64|100gr|", "65|100gr|", "67|100gr|"], 20],
+  ["stethoscope", ["180||"], 1],
+  ["sterile woven bandage 7 m x 14 cm 50", ["59||", "62||"], 50],
+  ["non-sterile woven bandage 7 m x 14 cm 50", ["58||"], 50],
+  ["blood pressure monitor 2", ["178||", "179||"], 2],
   ["шприц 5 мл 1 000 шт", ["4|5ml|", "1|5ml|", "2|5ml|", "3|5ml|", "5|5ml|"], 1000],
   ["бинты 2 500 шт", ["58||", "56|5m10cm|", "57|5m10cm|", "60|5m10cm|", "61|5m10cm|"], 2500],
   ["Контейнер для острых отходов 3 л 40 шт", ["107|3l|"], 40],
@@ -90,6 +116,19 @@ const LINES = [
   ["шприц 5 мл", ["4|5ml|", "1|5ml|"], 1],
   ["50 шт катетер 24G", ["24|24g|", "26|24g|"], 50],
 ];
+
+test("the examples on the pages are understood, and the same way in every language", async () => {
+  const seen = {};
+  for (const lang of ["ru", "uz", "en"]) {
+    const { default: t } = await vite.ssrLoadModule(`/src/locales/${lang}.ts`);
+    const texts = [...t.ask.examples, t.steps.demoLine, t.list.placeholder];
+    // sizes are named only where the example names them
+    seen[lang] = texts.map((text) => parse.readOrder(text).map((l) => `${l.guesses[0]?.product.name.ru} ${l.guesses[0]?.sizeOpen ? "?" : (l.guesses[0]?.id.split("|")[1] ?? "")} x${l.guesses[0]?.quantity}`));
+  }
+  assert.equal(seen.ru.flat().length, 9);
+  assert.deepEqual(seen.uz, seen.ru);
+  assert.deepEqual(seen.en, seen.ru);
+});
 
 test("order lines", () => {
   const wrong = [];

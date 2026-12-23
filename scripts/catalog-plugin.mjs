@@ -5,7 +5,7 @@
  *   virtual:texts/ru     descriptions in one language, loaded only on a product page
  *
  * Photo names are replaced by [id, width, height] from src/data/photos.json, which
- * scripts/photos.mjs keeps up to date.
+ * scripts/photos.mjs keeps up to date. A build also gets a fresh sitemap.xml.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -48,6 +48,18 @@ export async function siteTexts(lang) {
   return out;
 }
 
+/** Every page a search engine should know, in three languages. */
+export async function sitemap() {
+  const { products } = await read(CATALOG);
+  const slugs = [...(await readFile(path.join(ROOT, "src/lib/catalog.ts"), "utf8")).matchAll(/^ {2}S\("\w+", "([\w-]+)"/gm)].map((m) => m[1]);
+  if (slugs.length !== 14) throw new Error(`sitemap: ${slugs.length} sections found instead of 14`);
+  const pages = ["", "/catalog", ...slugs.map((x) => `/catalog/${x}`), ...products.map((p) => `/catalog/${p.id}`), "/about", "/contacts", "/legal/privacy", "/legal/terms"];
+  const href = (lang, page) => `https://medicare.uz/${lang}${page}`;
+  const others = (page) => ["ru", "uz", "en"].map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${href(l, page)}"/>`).join("");
+  const urls = pages.flatMap((page) => ["ru", "uz", "en"].map((l) => `<url><loc>${href(l, page)}</loc>${others(page)}</url>`));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
 export default function catalogPlugin() {
   return {
     name: "medicare-catalog",
@@ -59,6 +71,9 @@ export default function catalogPlugin() {
       this.addWatchFile(CATALOG);
       this.addWatchFile(PHOTOS);
       return id.startsWith("\0virtual:texts/") ? module(await siteTexts(id.slice(-2))) : module(await siteCatalog());
+    },
+    async generateBundle() {
+      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: await sitemap() });
     },
   };
 }

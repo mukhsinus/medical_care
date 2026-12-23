@@ -53,6 +53,9 @@ export function plain(text: string) {
     .replace(/[‐‑–—]/g, "-")
     .replace(/[×*]/g, "x")
     .replace(/\u00ad/g, "")
+    // one word, as in Russian: "non-sterile" is not a kind of sterile
+    .replace(/\bnon[ -](?=steril)/g, "non")
+    .replace(/\bsteril bolmagan/g, "nonsteril")
     .replace(/\s+/g, " ");
 }
 

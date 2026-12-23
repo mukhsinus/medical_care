@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { LinkProps } from "react-router";
 import { LANGS } from "@/lib/catalog";
 import type { Lang } from "@/lib/catalog";
+import { part } from "@/lib/part";
 import { load, save } from "@/lib/store";
 import type { Dict } from "@/locales/ru";
 
@@ -14,7 +15,13 @@ const loaders: Record<Lang, () => Promise<{ default: Dict }>> = {
   en: () => import("@/locales/en"),
 };
 const dicts: Partial<Record<Lang, Promise<Dict>>> = {};
-export const loadDict = (lang: Lang) => (dicts[lang] ??= loaders[lang]().then((m) => m.default));
+export function loadDict(lang: Lang) {
+  if (!dicts[lang]) {
+    dicts[lang] = part(loaders[lang]).then((m) => m.default);
+    dicts[lang].catch(() => delete dicts[lang]); // the next try starts anew
+  }
+  return dicts[lang];
+}
 
 export const isLang = (value: string | undefined): value is Lang => LANGS.includes(value as Lang);
 export const rememberLang = (lang: Lang) => save("mc_lang", lang);

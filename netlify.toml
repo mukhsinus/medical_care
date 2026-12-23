@@ -22,7 +22,4 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "SAMEORIGIN"
 
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Addresses of the pages are in public/_redirects.

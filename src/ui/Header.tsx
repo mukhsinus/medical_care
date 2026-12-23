@@ -4,8 +4,8 @@ import logo from "@/assets/design/logo.webp";
 import { inSection, LANGS, sections } from "@/lib/catalog";
 import type { Lang } from "@/lib/catalog";
 import { fmt, money } from "@/lib/format";
-import { useBumps, useTotals } from "@/state/box";
-import { L, useLang } from "@/state/lang";
+import { say, useBumps, useTotals } from "@/state/box";
+import { L, loadDict, useLang } from "@/state/lang";
 import { useUser } from "@/state/session";
 import { Arrow, Burger, Cross, Down, Person, Search } from "./icons";
 import { openQuick } from "./quick";
@@ -62,10 +62,16 @@ export function Header() {
   );
 }
 
+/** The words come first, then the page turns: no blank screen in between. */
 function useSwitchLang() {
   const { pathname, search, hash } = useLocation();
+  const { t } = useLang();
   const go = useNavigate();
-  return (lang: string) => go(pathname.replace(/^\/[^/]+/, `/${lang}`) + search + hash, { replace: true, preventScrollReset: true });
+  return (lang: Lang) =>
+    loadDict(lang).then(
+      () => go(pathname.replace(/^\/[^/]+/, `/${lang}`) + search + hash, { replace: true, preventScrollReset: true }),
+      () => say(t.errors.noNet),
+    );
 }
 
 function LangSelect() {
@@ -74,7 +80,7 @@ function LangSelect() {
   return (
     <label className="lang">
       <span className="sr">{t.nav.lang}</span>
-      <select value={lang} onChange={(e) => change(e.target.value)}>
+      <select value={lang} onChange={(e) => change(e.target.value as Lang)}>
         {LANGS.map((l) => (
           <option key={l} value={l}>
             {LANG_NAMES[l]}
@@ -94,7 +100,7 @@ function BoxLink() {
   const bumps = useBumps();
   const level = part * 27;
   return (
-    <L to="/basket" className="cart" aria-label={t.head.aria(money(sum, lang))}>
+    <L to="/basket" className="cart">
       <svg className={bumps ? `bump${bumps % 2}` : undefined} width="46" height="46" viewBox="0 0 46 46" fill="none" aria-hidden="true">
         <rect className="cart-level" x="7" y="11.5" width="32" height="27" style={{ transform: `scaleY(${(level / 27).toFixed(3)})` }} fill={ok ? "#167c47" : "#ff6a13"} />
         <path d="M5 9v31.5h36V9" stroke="#0b1420" strokeWidth="4" />
@@ -107,6 +113,7 @@ function BoxLink() {
           </>
         ) : (
           <>
+            <span className="sr">{t.head.box}: </span>
             <b>{money(sum, lang)}</b>
             <span>
               {ok ? t.head.ready : t.head.need(fmt(left))}

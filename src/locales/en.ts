@@ -52,7 +52,6 @@ const en: Dict = {
     need: (left) => `${left} more`,
     toOrder: " to order",
     ready: "ready to order",
-    aria: (sum) => `Box: ${sum}`,
   },
   undo: { back: "Undo", added: (what) => `${what} in\u00a0the\u00a0box`, removed: (what) => `Removed: ${what}`, cleared: "The box is empty" },
 
@@ -292,6 +291,7 @@ const en: Dict = {
     offline: "No connection to the shop. Your box is safe, please try again.",
     noNet: "No connection to the shop. Check the internet and\u00a0try again.",
     server: "Something broke on the server. Please try again or call us.",
+    page: "The page did not open",
     session: "You have been logged out. Please log in again.",
     sendUs: "Send the order on\u00a0Telegram",
     copied: "The order is copied. Paste it into the chat.",

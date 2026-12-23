@@ -93,6 +93,10 @@ test("clients: edit, a login link, protection from locking oneself out", async (
   assert.equal((await api("GET", "/users?q=гульн")).data.users.length, 1);
   assert.equal((await api("PUT", `/users/${u.id}`, { phone: "90 100 00 05", company: "x" })).data.user.phone, "+998901000005");
   assert.equal((await api("PUT", `/users/${u.id}`, { phone: "5" })).data.code, "BAD_PHONE");
+  const busy = (await call("POST", "/api/auth/signup", { name: "Соседка", phone: "901000006", password: "secret1", email: "busy@test.uz" })).data.user;
+  assert.equal((await api("PUT", `/users/${u.id}`, { phone: "901000006" })).data.code, "PHONE_TAKEN");
+  assert.equal((await api("PUT", `/users/${u.id}`, { email: "busy@test.uz" })).data.code, "EMAIL_TAKEN");
+  assert.equal((await api("DELETE", `/users/${busy.id}`)).status, 200);
   const { url } = (await api("POST", `/users/${u.id}/login-link`, { locale: "uz" })).data;
   const link = new URL(url);
   assert.equal(link.pathname, "/uz/reset-password");

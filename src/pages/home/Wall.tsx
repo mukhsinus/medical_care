@@ -72,7 +72,7 @@ export function Wall({ lines }: { lines: OrderLine[] }) {
           >
             <picture>
               <source media="(max-width: 760px)" srcSet={renderWide(s.key)} />
-              <img className="col-pic" src={renderTall(s.key)} alt="" />
+              <img className="col-pic" src={renderTall(s.key)} alt="" loading={i > 5 ? "lazy" : undefined} />
             </picture>
             <button className="col-tab" type="button" aria-expanded={on} onClick={tap} onFocus={() => !typed && !phone() && setOpen([s.key])}>
               <span className="col-count">{inSection(s.key).length}</span>

@@ -50,7 +50,6 @@ const uz: Dict = {
     need: (left) => `yana ${left}`,
     toOrder: " kerak",
     ready: "buyurtma bersa bo‘ladi",
-    aria: (sum) => `Quti: ${sum}`,
   },
   undo: { back: "Qaytarish", added: (what) => `${what} qutida`, removed: (what) => `Olib tashlandi: ${what}`, cleared: "Quti bo‘shatildi" },
 
@@ -290,6 +289,7 @@ const uz: Dict = {
     offline: "Do‘kon bilan aloqa yo‘q. Quti saqlandi, yana urinib ko‘ring.",
     noNet: "Do‘kon bilan aloqa yo‘q. Internetni tekshirib, yana urinib ko‘ring.",
     server: "Serverda nosozlik bor. Yana urinib ko‘ring yoki bizga qo‘ng‘iroq qiling.",
+    page: "Sahifa ochilmadi",
     session: "Kirish muddati tugadi. Qaytadan kiring.",
     sendUs: "Buyurtmani Telegramda yuborish",
     copied: "Buyurtma nusxalandi. Uni chatga qo‘ying.",

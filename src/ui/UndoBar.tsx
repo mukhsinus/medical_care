@@ -16,9 +16,11 @@ export function UndoBar() {
       {last && (
         <div className="undo-in" key={last.text}>
           <span>{last.text}</span>
-          <button type="button" onClick={() => box.undo()}>
-            {t.undo.back}
-          </button>
+          {last.lines && (
+            <button type="button" onClick={() => box.undo()}>
+              {t.undo.back}
+            </button>
+          )}
         </div>
       )}
     </div>

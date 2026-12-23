@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { LEGACY_CATEGORY, section } from "@/lib/catalog";
+import { lazyPart, loadEarly, soon } from "@/lib/part";
 import { useScrollPlace } from "@/lib/scroll";
-import { guessLang, isLang, LangProvider, rememberLang } from "@/state/lang";
+import { guessLang, isLang, LangProvider, rememberLang, useLang } from "@/state/lang";
 import { reloadUser } from "@/state/session";
 import { useShopUpdates } from "@/state/shop";
 import { CrashGuard } from "@/ui/CrashGuard";
@@ -12,24 +13,25 @@ import { PasswordOffer } from "@/ui/newPassword";
 import { QuickOrder } from "@/ui/quick";
 import { UndoBar } from "@/ui/UndoBar";
 
-const Home = lazy(() => import("@/pages/Home"));
-const Catalog = lazy(() => import("@/pages/Catalog"));
-const Shelf = lazy(() => import("@/pages/Shelf"));
-const Box = lazy(() => import("@/pages/Box"));
-const Order = lazy(() => import("@/pages/Order"));
-const LoginLink = lazy(() => import("@/pages/LoginLink"));
-const Account = lazy(() => import("@/pages/Account"));
-const About = lazy(() => import("@/pages/About"));
-const Contacts = lazy(() => import("@/pages/Contacts"));
-const Legal = lazy(() => import("@/pages/Legal"));
-const NotFound = lazy(() => import("@/pages/NotFound"));
-const Admin = lazy(() => import("@/pages/admin/Admin"));
+const Home = lazyPart(() => import("@/pages/Home"));
+const Catalog = lazyPart(soon(() => import("@/pages/Catalog")));
+const Shelf = lazyPart(soon(() => import("@/pages/Shelf")));
+const Box = lazyPart(soon(() => import("@/pages/Box")));
+const Order = lazyPart(soon(() => import("@/pages/Order")));
+const LoginLink = lazyPart(() => import("@/pages/LoginLink"));
+const Account = lazyPart(soon(() => import("@/pages/Account")));
+const About = lazyPart(() => import("@/pages/About"));
+const Contacts = lazyPart(() => import("@/pages/Contacts"));
+const Legal = lazyPart(() => import("@/pages/Legal"));
+const NotFound = lazyPart(() => import("@/pages/NotFound"));
+const Admin = lazyPart(() => import("@/pages/admin/Admin"));
 
 export default function App() {
   useScrollPlace();
   useShopUpdates();
   useEffect(() => {
     void reloadUser();
+    return loadEarly();
   }, []);
 
   return (
@@ -71,17 +73,24 @@ function Shell() {
     <LangProvider lang={lang}>
       <Header />
       <main id="content">
-        <CrashGuard key={pathname}>
-          <Suspense fallback={<div className="blank" />}>
-            <Outlet />
-          </Suspense>
-        </CrashGuard>
+        <Page key={pathname} />
       </main>
       <Footer />
       <UndoBar />
       <QuickOrder />
       <PasswordOffer />
     </LangProvider>
+  );
+}
+
+function Page() {
+  const { t } = useLang();
+  return (
+    <CrashGuard t={t}>
+      <Suspense fallback={<div className="blank" />}>
+        <Outlet />
+      </Suspense>
+    </CrashGuard>
   );
 }
 

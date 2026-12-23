@@ -1,1 +1,4 @@
-/*    /index.html   200
+# a file that is gone is an error, not the page: otherwise browsers keep the page in its place for a year
+/assets/*   /index.html   404
+/p/*        /index.html   404
+/*          /index.html   200

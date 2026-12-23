@@ -411,7 +411,7 @@
 }
 .stock-row[data-off="true"] .stock-name,
 .stock-row[data-off="true"] .stock-num {
-  opacity: 0.45;
+  opacity: 0.65;
 }
 .stock-num {
   display: flex;

@@ -266,21 +266,21 @@ router.get("/users/:id", async (req, res) => {
 
 router.put("/users/:id", async (req, res) => {
   const user = await User.findById(checkId(req.params.id));
-  if (!user) return res.status(404).json({ error: "User not found" });
+  if (!user) throw new ApiError(404, "NOT_FOUND", "Клиент не найден");
   const { name, phone, email, role, address, addressText } = req.body || {};
-  if (role && !["user", "admin"].includes(role)) return res.status(400).json({ error: "Invalid role. Must be 'user' or 'admin'" });
+  if (role && !["user", "admin"].includes(role)) throw new ApiError(400, "BAD_ROLE", "Права бывают только user или admin");
   if (role && role !== "admin" && String(user._id) === req.userId) throw new ApiError(400, "OWN_ROLE", "Нельзя снять права администратора с себя");
   if (phone) {
     const normal = normalizePhone(phone);
     if (!normal) throw new ApiError(400, "BAD_PHONE", "Проверьте номер телефона");
     const other = await login.findByPhone(normal);
-    if (other && String(other._id) !== String(user._id)) return res.status(400).json({ error: "Phone already in use" });
+    if (other && String(other._id) !== String(user._id)) throw new ApiError(409, "PHONE_TAKEN", "Этот номер уже занят другим кабинетом");
     if (normal !== normalizePhone(user.phone)) user.phoneVerified = false;
     user.phone = normal;
   }
   if (email !== undefined) {
     user.email = login.normalizeEmail(email) || undefined;
-    if (user.email && (await User.exists({ email: user.email, _id: { $ne: user._id } }))) return res.status(400).json({ error: "Email already in use" });
+    if (user.email && (await User.exists({ email: user.email, _id: { $ne: user._id } }))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
   }
   if (name) user.name = clean(name, 120);
   if (role) user.role = role;
@@ -290,7 +290,7 @@ router.put("/users/:id", async (req, res) => {
     await user.save();
   } catch (err) {
     if (err.code !== 11000) throw err;
-    return res.status(400).json({ error: "Email already in use" });
+    throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
   }
   res.json({ message: "User updated successfully", user: await User.findById(user._id).select(noSecrets) });
 });

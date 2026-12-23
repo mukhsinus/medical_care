@@ -26,7 +26,9 @@ const clean = (lines: Lines) =>
 const store = createStore<Lines>(restore());
 /** Grows on every change made with a button: the box in the header jumps. */
 const bumps = createStore(0);
-const undo = createStore<{ lines: Lines; text: string } | null>(null);
+/** The line at the bottom of the screen: with `lines` there is something to put back. */
+const undo = createStore<{ lines?: Lines; text: string } | null>(null);
+export const say = (text: string) => undo.set({ text });
 
 function commit(next: Lines) {
   store.set(next);
@@ -72,7 +74,7 @@ export const box = {
   },
   undo() {
     const last = undo.get();
-    if (last) commit(last.lines);
+    if (last?.lines) commit(last.lines);
     undo.set(null);
   },
   forgetUndo: () => undo.set(null),

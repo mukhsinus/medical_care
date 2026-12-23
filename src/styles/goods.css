@@ -455,7 +455,7 @@
   justify-self: start;
   max-width: 25%;
   transform: translateX(calc(var(--i) * -100%));
-  opacity: 0.55;
+  opacity: 0.77;
   transition: opacity 0.4s;
 }
 .way li[data-on="true"] {

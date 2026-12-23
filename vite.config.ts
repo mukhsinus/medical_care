@@ -1,24 +1,15 @@
+import path from "node:path";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
-import path from "path";
+import catalog from "./scripts/catalog-plugin.mjs";
 
-
-// https://vitejs.dev/config/
 export default defineConfig({
+  plugins: [catalog(), react()],
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  server: { host: true, port: 8080 },
+  preview: { port: 8080 },
   build: {
-    minify: false,           // временно — чтобы увидеть читаемый CSS
-    sourcemap: true,         // чтобы видеть связи с исходниками
-    cssCodeSplit: false,     // объединит CSS в 1 файл (легче искать)
-  },
-
-  server: {
-    host: "::",
-    port: 8080,
-  },
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    target: ["chrome92", "safari15", "firefox91"],
+    assetsInlineLimit: 1024,
   },
 });

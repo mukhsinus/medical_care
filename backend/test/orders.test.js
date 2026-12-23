@@ -54,6 +54,16 @@ test("one press of the button is one order", async () => {
   assert.ok(c.session, "the login is given again if the first answer was lost");
 });
 
+test("every order gets its own number, at once and after the counter was lost", async () => {
+  const many = await Promise.all(Array.from({ length: 6 }, (_, i) => order({ contact: { ...contact, phone: `9022200${10 + i}` } })));
+  assert.equal(new Set(many.map((m) => m.order.number)).size, 6);
+  // the database came back from a copy: orders are there, the counter is not
+  const last = Math.max(...many.map((m) => Number(m.order.number)));
+  await h.mongoose.model("Counter").deleteMany({});
+  assert.equal((await order({ contact: { ...contact, phone: "902220099" } })).order.number, String(last + 1));
+  assert.equal((await order({ contact: { ...contact, phone: "902220099" } })).order.number, String(last + 2));
+});
+
 test("the server counts prices, the minimum and refuses what it does not know", async () => {
   const post = (extra) => call("POST", "/api/orders", { items: lines, contact, ...extra });
   let r = await post({ items: [{ productId: 24, size: "20g", quantity: 10, price: 1_000_000 }] });

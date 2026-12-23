@@ -123,7 +123,6 @@ async function createOrder({ body, user, req, skipMinimum = false }) {
   const locale = catalog.lang(body.locale);
 
   const data = {
-    number: 1000 + (await Counter.next("order")),
     accessKey: crypto.randomBytes(12).toString("base64url"),
     requestId,
     locale,
@@ -150,15 +149,25 @@ async function createOrder({ body, user, req, skipMinimum = false }) {
     customer: contact,
     meta: { ip: req && req.ip, userAgent: req && clean(req.headers["user-agent"], 300) },
   };
-  try {
-    return { order: await Order.create(data), repeated: false };
-  } catch (err) {
-    if (err.code === 11000 && requestId) {
-      const before = await Order.findOne({ requestId });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return { order: await Order.create({ ...data, number: await nextNumber(attempt > 0) }), repeated: false };
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      const before = requestId && (await Order.findOne({ requestId }));
       if (before) return { order: before, repeated: true };
+      if (attempt >= 8) throw err;
     }
-    throw err;
   }
+}
+
+/** `taken`: the last number exists already, so the counter lags behind the orders, as in a restored copy of the database. */
+async function nextNumber(taken) {
+  if (taken) {
+    const last = await Order.findOne({ number: { $gt: 0 } }).sort({ number: -1 }).select("number").lean();
+    if (last) await Counter.updateOne({ _id: "order" }, { $max: { seq: last.number - 1000 } });
+  }
+  return 1000 + (await Counter.next("order"));
 }
 
 /** The tax receipt needs an IKPU code for every line. */

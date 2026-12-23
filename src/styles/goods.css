@@ -402,6 +402,119 @@
   gap: 12px;
 }
 
+/* ---------- the way of an order ---------- */
+
+.way-line {
+  position: relative;
+  height: 74px;
+}
+.way-line::after,
+.way-line i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 5px;
+  background: currentColor;
+}
+.way-line::after {
+  content: "";
+  opacity: 0.3;
+}
+.way-line i {
+  transform: scaleX(var(--p));
+  transform-origin: 0 0;
+  transition: transform 0.8s var(--ease);
+}
+.way-box {
+  position: absolute;
+  bottom: 5px;
+  left: calc(var(--p) * 100%);
+  transform: translateX(calc(var(--p) * -100%));
+  transition:
+    left 0.8s var(--ease),
+    transform 0.8s var(--ease);
+}
+.way-box svg {
+  display: block;
+}
+/* every stop stands under its own place on the line */
+.way ol {
+  display: grid;
+  margin-top: 18px;
+  font-size: clamp(16px, 1.45vw, 24px);
+  font-weight: 700;
+  font-stretch: 86%;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.way li {
+  position: relative;
+  left: calc(var(--i) * 100%);
+  grid-area: 1 / 1;
+  justify-self: start;
+  max-width: 25%;
+  transform: translateX(calc(var(--i) * -100%));
+  opacity: 0.55;
+  transition: opacity 0.4s;
+}
+.way li[data-on="true"] {
+  opacity: 1;
+}
+.way li:last-child {
+  text-align: right;
+}
+.way small {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
+/* ---------- lines of an order ---------- */
+
+.olines {
+  border-bottom: 2px solid var(--k);
+}
+.oline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 24px;
+  min-height: 68px;
+  padding: 11px 18px 12px;
+  border-top: 2px solid var(--k);
+}
+.oline-name {
+  font-size: clamp(18px, 1.45vw, 28px);
+  font-weight: 750;
+  font-stretch: 86%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+a.oline-name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.oline small {
+  grid-column: 1;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.oline b {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 21px;
+  font-weight: 700;
+  font-stretch: 86%;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
 /* ---------- the box ---------- */
 
 .crate {
@@ -654,6 +767,28 @@
     padding-right: 12px;
     font-size: 15px;
     font-stretch: 86%;
+  }
+  .way-line {
+    height: 62px;
+  }
+  .way ol {
+    margin-top: 12px;
+    font-size: 15px;
+    font-stretch: 82%;
+  }
+  .way small {
+    font-size: 13px;
+    font-stretch: 88%;
+  }
+  .oline {
+    gap: 2px 14px;
+    padding: 10px 16px 11px;
+  }
+  .oline small {
+    font-size: 15px;
+  }
+  .oline b {
+    font-size: 19px;
   }
   .flood {
     display: block;

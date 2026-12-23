@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api, ApiError } from "@/lib/api";
 import { variantId, variantName, variants } from "@/lib/catalog";
 import { formatPhone, money, phoneReady } from "@/lib/format";
+import { orderPath, PROVIDERS } from "@/lib/orders";
 import type { Order } from "@/lib/orders";
 import { box, orderIsMade, requestId, totals, useLines, useTotals } from "@/state/box";
 import { L, useLang } from "@/state/lang";
@@ -15,7 +16,6 @@ import { Field, PhoneField } from "@/ui/Field";
 import { LoginFlow } from "@/ui/LoginFlow";
 import { Window } from "@/ui/Window";
 
-const PROVIDERS: Record<Provider, string> = { payme: "Payme", click: "Click", uzum: "Uzum" };
 type Payment = Provider | "invoice";
 type Mistakes = Partial<Record<"name" | "phone" | "address" | "inn", string>>;
 interface Answer {
@@ -100,8 +100,7 @@ export function Checkout() {
       orderIsMade();
       if (done.session) signIn(done.session);
       else if (done.account !== "own") rememberOrder(done.order);
-      const path = to(`/order/${done.order.id}/${done.order.key}`);
-      await go(path, { replace: true });
+      await go(to(orderPath(done.order)), { replace: true, state: { exists: done.account === "exists" } });
       box.clear();
       // the order page stays behind, so "back" from the bank leads to the order
       if (done.redirectUrl) window.location.assign(done.redirectUrl);

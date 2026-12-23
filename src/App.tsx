@@ -8,6 +8,7 @@ import { useShopUpdates } from "@/state/shop";
 import { CrashGuard } from "@/ui/CrashGuard";
 import { Footer } from "@/ui/Footer";
 import { Header } from "@/ui/Header";
+import { PasswordOffer } from "@/ui/newPassword";
 import { QuickOrder } from "@/ui/quick";
 import { UndoBar } from "@/ui/UndoBar";
 
@@ -16,7 +17,6 @@ const Catalog = lazy(() => import("@/pages/Catalog"));
 const Shelf = lazy(() => import("@/pages/Shelf"));
 const Box = lazy(() => import("@/pages/Box"));
 const Order = lazy(() => import("@/pages/Order"));
-const Login = lazy(() => import("@/pages/Login"));
 const LoginLink = lazy(() => import("@/pages/LoginLink"));
 const Account = lazy(() => import("@/pages/Account"));
 const About = lazy(() => import("@/pages/About"));
@@ -43,8 +43,9 @@ export default function App() {
           <Route path="catalog/:slug" element={<Shelf />} />
           <Route path="basket" element={<Box />} />
           <Route path="order/:id/:key?" element={<Order />} />
-          <Route path="login" element={<Login />} />
-          <Route path="forgot-password" element={<Login />} />
+          {/* logging in, signing up and a forgotten password are one road, and it starts in the account */}
+          <Route path="login" element={<Navigate to="../account" replace />} />
+          <Route path="forgot-password" element={<Navigate to="../account" replace />} />
           <Route path="reset-password" element={<LoginLink />} />
           <Route path="account" element={<Account />} />
           <Route path="about" element={<About />} />
@@ -79,6 +80,7 @@ function Shell() {
       <Footer />
       <UndoBar />
       <QuickOrder />
+      <PasswordOffer />
     </LangProvider>
   );
 }

@@ -245,6 +245,7 @@
   margin: auto;
   overflow: auto;
   overscroll-behavior: contain;
+  outline: 0;
   animation: window-in 0.35s var(--ease);
 }
 @keyframes window-in {

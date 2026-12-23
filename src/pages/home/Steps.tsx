@@ -6,6 +6,7 @@ import { useLang } from "@/state/lang";
 import { priceOf, useShop } from "@/state/shop";
 import { calmMotion } from "@/ui/CrateView";
 import { Check } from "@/ui/icons";
+import { Way } from "@/ui/Way";
 
 const GLOVES = variants.get("20|m|blue")!;
 const TIME = 5600;
@@ -49,7 +50,7 @@ export function Steps() {
   const panels: { title: string; text: string; color: string; ink: string; demo: ReactNode }[] = [
     { title: t.steps.one, text: t.steps.oneText, color: "#ffc21a", ink: "#0b1420", demo: <TypedOrder run={play(0)} sum={money(priceOf(GLOVES, shop) * 10, lang)} /> },
     { title: t.steps.two, text: t.steps.twoText, color: "#ff9dbb", ink: "#0b1420", demo: <TypedPhone run={play(1)} /> },
-    { title: t.steps.three, text: t.steps.threeText, color: "#0f5b47", ink: "#ffffff", demo: <Way run={play(2)} /> },
+    { title: t.steps.three, text: t.steps.threeText, color: "#0f5b47", ink: "#ffffff", demo: <Ride run={play(2)} /> },
   ];
 
   return (
@@ -161,27 +162,8 @@ function TypedPhone({ run }: { run: number }) {
   );
 }
 
-function Way({ run }: { run: number }) {
+function Ride({ run }: { run: number }) {
   const { t } = useLang();
   const at = useScene(run, [500, 1500, 2500, 3500]);
-  return (
-    <div className="way" style={{ "--p": Math.max(0, at - 1) / 3 } as CSSProperties}>
-      <div className="way-line">
-        <i />
-        <span className="way-box">
-          <svg width="66" height="66" viewBox="0 0 46 46" fill="none">
-            <path d="M7 13h32v25.5H7z" fill="#ff6a13" />
-            <path d="M5 9v31.5h36V9" stroke="#fff" strokeWidth="4" />
-          </svg>
-        </span>
-      </div>
-      <ol>
-        {t.steps.demoPath.map((s, i) => (
-          <li key={s} data-on={i < at}>
-            {s}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+  return <Way at={at - 1} stops={t.steps.demoPath} />;
 }

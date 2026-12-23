@@ -25,6 +25,7 @@ const T = {
   ru: {
     hello: (site) => `Здравствуйте! Это бот магазина <b>Medicare</b>.\n\nСюда приходят коды для входа на сайт и новости о ваших заказах.\n\nСобрать заказ: ${site}\nПоговорить с человеком: @medicareuz`,
     ask: (p) => `Чтобы войти на сайт, подтвердите номер <b>${p}</b>.\n\nНажмите кнопку внизу: Telegram передаст нам только ваш номер, и мы сразу пришлём код.`,
+    askNews: "Нажмите кнопку внизу, и сюда будут приходить новости о ваших заказах и коды для входа на сайт. Telegram передаст нам только ваш номер.",
     share: "📱 Подтвердить мой номер",
     foreign: "Это чужой контакт. Нажмите кнопку «Подтвердить мой номер» под полем ввода.",
     mismatch: (site, own) => `На сайте вы ввели <b>${site}</b>, а номер этого Telegram: <b>${own}</b>.\n\nВернитесь на сайт и введите номер ${own}.`,
@@ -38,6 +39,7 @@ const T = {
   uz: {
     hello: (site) => `Assalomu alaykum! Bu <b>Medicare</b> do‘koni boti.\n\nBu yerga saytga kirish kodlari va buyurtmalaringiz haqidagi xabarlar keladi.\n\nBuyurtma yig‘ish: ${site}\nOdam bilan gaplashish: @medicareuz`,
     ask: (p) => `Saytga kirish uchun <b>${p}</b> raqamini tasdiqlang.\n\nPastdagi tugmani bosing: Telegram bizga faqat raqamingizni beradi, kodni darhol yuboramiz.`,
+    askNews: "Pastdagi tugmani bosing: buyurtmalaringiz haqidagi xabarlar va saytga kirish kodlari shu yerga keladi. Telegram bizga faqat raqamingizni beradi.",
     share: "📱 Raqamimni tasdiqlash",
     foreign: "Bu boshqa odamning kontakti. Yozish maydoni ostidagi «Raqamimni tasdiqlash» tugmasini bosing.",
     mismatch: (site, own) => `Saytda <b>${site}</b> kiritilgan, bu Telegram raqami esa <b>${own}</b>.\n\nSaytga qayting va ${own} raqamini kiriting.`,
@@ -51,6 +53,7 @@ const T = {
   en: {
     hello: (site) => `Hello! This is the <b>Medicare</b> shop bot.\n\nLogin codes and news about your orders come here.\n\nBuild an order: ${site}\nTalk to a person: @medicareuz`,
     ask: (p) => `To log in, confirm the number <b>${p}</b>.\n\nPress the button below: Telegram gives us only your number, and we send the code at once.`,
+    askNews: "Press the button below, and news about your orders and login codes will come here. Telegram gives us only your number.",
     share: "📱 Confirm my number",
     foreign: "This is someone else’s contact. Press “Confirm my number” under the text field.",
     mismatch: (site, own) => `You typed <b>${site}</b> on the site, but the number of this Telegram is <b>${own}</b>.\n\nGo back to the site and type ${own}.`,
@@ -77,6 +80,9 @@ const localeOf = (from) => {
 };
 const say = (chatId, text, extra) => telegram.send(chatId, text, extra);
 const removeKeyboard = { reply_markup: { remove_keyboard: true } };
+const shareKeyboard = (t) => ({
+  reply_markup: { keyboard: [[{ text: t.share, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
+});
 
 /* ---------------------------------------------------------------- clients */
 
@@ -89,9 +95,14 @@ async function startLogin(msg, id) {
   const chat = await TelegramChat.findOne({ chatId });
   if (chat && chat.phone === request.phone) return login.sendCode(request, chatId, removeKeyboard);
   await TelegramChat.updateOne({ chatId }, { $set: { loginRequest: id, locale: request.locale } }, { upsert: true });
-  return say(chatId, t.ask(formatPhone(request.phone)), {
-    reply_markup: { keyboard: [[{ text: t.share, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
-  });
+  return say(chatId, t.ask(formatPhone(request.phone)), shareKeyboard(t));
+}
+
+/** Opened from the account: t.me/bot?start=news_ru */
+async function startNews(msg, locale) {
+  const chatId = String(msg.chat.id);
+  const chat = await TelegramChat.findOneAndUpdate({ chatId }, { $set: { locale } }, { upsert: true, returnDocument: "after" });
+  return chat.phone ? say(chatId, T[locale].linked, removeKeyboard) : say(chatId, T[locale].askNews, shareKeyboard(T[locale]));
 }
 
 async function gotContact(msg) {
@@ -216,6 +227,8 @@ async function onMessage(msg) {
   if (command === "start" && isPrivate) {
     const payload = m[2] || "";
     if (/^l_[\w-]{10,40}$/.test(payload)) return startLogin(msg, payload.slice(2));
+    const news = /^news_(ru|uz|en)$/.exec(payload);
+    if (news) return startNews(msg, news[1]);
     const order = /^o_([a-f0-9]{24})_([\w-]{10,40})$/i.exec(payload);
     if (order) return startOrder(msg, order[1], order[2]);
   }

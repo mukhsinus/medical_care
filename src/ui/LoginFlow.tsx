@@ -8,6 +8,7 @@ import type { Session } from "@/state/session";
 import { Field, PasswordField, PhoneField } from "./Field";
 import { PHONE, PHONE_LINK } from "./Header";
 import { Back } from "./icons";
+import { offerPassword } from "./newPassword";
 import { useSend } from "./useSend";
 
 /** What the server knows about a phone number. */
@@ -23,22 +24,18 @@ interface Who {
   email: string | null;
 }
 type Step = "phone" | "password" | "code" | "mail" | "help" | "new";
-export interface Entered {
-  /** The old password was reset because the number has now been confirmed. */
-  passwordCleared?: boolean;
-  isNew?: boolean;
-}
 interface StepProps {
   who: Who;
   go: (step: Step) => void;
-  enter: (session: Session, extra?: Entered) => void;
+  /** `cleared`: the number has just been confirmed, so the password made before that is gone. */
+  enter: (session: Session, cleared?: boolean) => void;
 }
 
 /**
  * Logging in and signing up are one road: a phone number first, and the next step is
  * chosen by what the server knows about it. Nobody has to remember whether they signed up.
  */
-export function LoginFlow({ phone: typed = "", done, title: H = "h1" }: { phone?: string; done: (extra: Entered) => void; title?: "h1" | "h2" }) {
+export function LoginFlow({ phone: typed = "", done, title: H = "h1" }: { phone?: string; done?: () => void; title?: "h1" | "h2" }) {
   const { t } = useLang();
   const [phone, setPhone] = useState(() => formatPhone(typed));
   const [who, setWho] = useState<Who | null>(null);
@@ -52,9 +49,10 @@ export function LoginFlow({ phone: typed = "", done, title: H = "h1" }: { phone?
       setWho(w);
       setStep(!w.known ? "new" : w.hasPassword ? "password" : w.telegram ? "code" : w.email ? "mail" : "help");
     });
-  const enter = (session: Session, extra: Entered = {}) => {
+  const enter = (session: Session, cleared = false) => {
     signIn(session);
-    done(extra);
+    if (cleared) offerPassword("cleared");
+    done?.();
   };
 
   const titles: Record<Step, string> = {
@@ -95,7 +93,7 @@ export function LoginFlow({ phone: typed = "", done, title: H = "h1" }: { phone?
   );
 }
 
-function Form({ act, button, busy, children, after }: { act: () => void; button: string; busy: boolean; children: ReactNode; after?: ReactNode }) {
+export function Form({ act, button, busy, children, after }: { act: () => void; button: string; busy: boolean; children: ReactNode; after?: ReactNode }) {
   return (
     <form
       className="login-form"
@@ -115,7 +113,7 @@ function Form({ act, button, busy, children, after }: { act: () => void; button:
 }
 
 /** Tells the browser whose password it is, so that it offers the right one. */
-const Whose = ({ phone }: { phone: string }) => <input className="sr" type="text" name="username" autoComplete="username" value={phone} readOnly tabIndex={-1} aria-hidden="true" />;
+export const Whose = ({ phone }: { phone: string }) => <input className="sr" type="text" name="username" autoComplete="username" value={phone} readOnly tabIndex={-1} aria-hidden="true" />;
 
 function WithPassword({ who, go, enter }: StepProps) {
   const { t } = useLang();
@@ -164,8 +162,7 @@ function Newcomer({ who, go, enter }: StepProps) {
   const act = () =>
     send(async () => {
       if (name.trim().length < 2) return setError(t.errors.needName);
-      const s = await api<Session>("/api/auth/signup", { method: "POST", body: { name, phone: who.phone, password: password || undefined } });
-      enter(s, { isNew: true });
+      enter(await api<Session>("/api/auth/signup", { method: "POST", body: { name, phone: who.phone, password: password || undefined } }));
     });
   const aboutName = error === t.errors.needName;
   return (
@@ -223,8 +220,8 @@ function WithCode({ who, go, enter }: StepProps) {
   const check = (digits: string) =>
     send(async () => {
       if (digits.length !== 6) return setError(t.login.errors.BAD_CODE);
-      const { passwordCleared, isNew, ...session } = await api<Session & Entered>("/api/auth/verify", { method: "POST", body: { request: asked!.request, code: digits } });
-      enter(session, { passwordCleared, isNew });
+      const { passwordCleared, ...session } = await api<Session & { passwordCleared: boolean }>("/api/auth/verify", { method: "POST", body: { request: asked!.request, code: digits } });
+      enter(session, passwordCleared);
     });
 
   return (

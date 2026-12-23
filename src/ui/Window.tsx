@@ -9,7 +9,11 @@ export function Window({ label, className = "", close, children }: { label: stri
   const ref = useRef<HTMLDialogElement>(null);
   const outside = useRef(false);
   useEffect(() => {
-    ref.current?.showModal();
+    const el = ref.current!;
+    el.showModal();
+    // the browser picks the cross; a field is better, but on a phone it would raise the keyboard
+    const field = matchMedia("(hover: hover)").matches && el.querySelector<HTMLElement>("input:not([tabindex='-1']), textarea");
+    (field || el).focus({ preventScroll: true });
     document.body.classList.add("still");
     return () => document.body.classList.remove("still");
   }, []);
@@ -17,6 +21,7 @@ export function Window({ label, className = "", close, children }: { label: stri
     <dialog
       ref={ref}
       className={`window ${className}`}
+      tabIndex={-1}
       aria-label={label}
       onClose={close}
       onPointerDown={(e) => {

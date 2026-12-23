@@ -127,6 +127,20 @@ test("a number typed on the site must be the number of the Telegram", async () =
   assert.match(telegram.to(502).at(-1), /не действует/);
 });
 
+test("the account connects Telegram for news, no code is needed", async () => {
+  await botIsOn();
+  const s = await signup("904000009");
+  const connected = async () => (await call("GET", "/api/user/me", undefined, { token: s.accessToken })).data.user.telegram;
+  assert.equal(await connected(), false);
+  await onUpdate({ message: person(509, { text: "/start news_uz" }) });
+  assert.equal(telegram.calls.at(-1).body.reply_markup.keyboard[0][0].request_contact, true);
+  await onUpdate({ message: person(509, { contact: { phone_number: "998904000009", user_id: 509 } }) });
+  assert.match(telegram.to(509).at(-1), /Raqam saqlandi/);
+  assert.equal(await connected(), true);
+  await onUpdate({ message: person(509, { text: "/start news_ru" }) }); // pressed once more
+  assert.match(telegram.to(509).at(-1), /Номер сохранён/);
+});
+
 test("five wrong codes end the attempt", async () => {
   await botIsOn();
   const phone = "904000002";

@@ -169,6 +169,7 @@
 }
 .cab-tabs [aria-current="page"] {
   background: var(--k);
+  box-shadow: none;
   color: #fff;
 }
 .cab-tabs .text-btn {

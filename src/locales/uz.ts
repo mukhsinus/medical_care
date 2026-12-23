@@ -113,10 +113,13 @@ const uz: Dict = {
     lead: "Klinika, laboratoriya, stomatologiya va\u00a0dorixonalarga",
     invoice: "Hisob bir daqiqada",
     invoiceText: "Siz qutini to‘ldirasiz, hisob ham o‘zi to‘lib boradi. STIRni yozib, PDFni yuklab olasiz, xolos.",
+    request: "Buyurtma varag‘i",
+    requestText: "Siz qutini to‘ldirasiz, buyurtma varag‘i ham o‘zi to‘lib boradi. STIRni yozib, PDFni yuklab olasiz, hisobni esa menejer yuboradi.",
     repeat: "Takroriy buyurtma",
     repeatText: "Oldingi buyurtma bitta tugma bilan qutiga qaytadi. Miqdorini o‘zgartirsa bo‘ladi.",
     excel: "Excel ro‘yxati",
     excelText: "Ustunlarni qo‘ying yoki faylni yuklang. Do‘kon uni mahsulot va\u00a0o‘lchamlarga ajratadi.",
+    bill: "Hisob",
     paper: "Buyurtma",
     paperNote: "Namuna, qutidan to‘ldiriladi",
     buyer: "Xaridor: [klinika nomi], STIR [000\u00a0000\u00a0000]",
@@ -368,7 +371,7 @@ const uz: Dict = {
 
   login: {
     title: "Sizning kabinetingiz",
-    text: "Barcha buyurtmalar, bitta tugma bilan takrorlash va\u00a0hisoblar. Telefon raqamini kiriting, qolganini aytib turamiz.",
+    text: "Barcha buyurtmalar, bitta tugma bilan takrorlash va\u00a0PDF hujjatlar. Telefon raqamini kiriting, qolganini aytib turamiz.",
     phone: "Telefon raqami",
     next: "Davom etish",
     other: "Boshqa raqam",

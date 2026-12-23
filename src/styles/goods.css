@@ -716,6 +716,7 @@ a.oline-name:hover {
   .strip-cells {
     display: none;
     grid-row: 3;
+    overflow: visible;
   }
   .strip[data-on="true"] .strip-cells {
     display: block;
@@ -773,11 +774,18 @@ a.oline-name:hover {
   }
   .way ol {
     margin-top: 12px;
-    font-size: 15px;
-    font-stretch: 82%;
+    font-size: min(15px, 4vw);
+    font-stretch: 76%;
+  }
+  /* with dates under them the stops fill their quarters: the middle ones keep clear of each other */
+  .way li {
+    max-width: calc(25% - 6px);
+  }
+  .way li:not(:first-child, :last-child) {
+    text-align: center;
   }
   .way small {
-    font-size: 13px;
+    font-size: min(13px, 3.75vw);
     font-stretch: 88%;
   }
   .oline {

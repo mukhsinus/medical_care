@@ -662,11 +662,11 @@
 }
 .paper-top > div {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
 }
 .paper-top img {
   width: auto;
-  height: 26px;
+  height: min(26px, 5.4vw);
 }
 .paper-h {
   font-size: 30px;

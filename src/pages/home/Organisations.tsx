@@ -8,16 +8,20 @@ import { openQuick } from "@/ui/quick";
 
 const ROWS = 6;
 
-/** For clinics: each of the three promises is a button that does it. */
+/**
+ * For clinics: each of the three promises is a button that does it. The PDF is an invoice
+ * only when the company details are filled in, so nothing more is promised before that.
+ */
 export function Organisations() {
   const { t } = useLang();
+  const invoice = useShop((s) => s.invoice);
   return (
     <section className="org" id="org">
       <div className="org-list">
         <h2 className="org-lead">{t.org.lead}</h2>
         <L className="org-item" to="/basket">
-          <span className="org-big">{t.org.invoice}</span>
-          <span className="lead">{t.org.invoiceText}</span>
+          <span className="org-big">{invoice ? t.org.invoice : t.org.request}</span>
+          <span className="lead">{invoice ? t.org.invoiceText : t.org.requestText}</span>
         </L>
         <L className="org-item" to="/account">
           <span className="org-big">{t.org.repeat}</span>
@@ -43,7 +47,7 @@ function Paper() {
     <div className="paper">
       <div className="paper-top">
         <div>
-          <div className="paper-h">{t.org.paper}</div>
+          <div className="paper-h">{shop.invoice ? t.org.bill : t.org.paper}</div>
           <div className="paper-note">{t.org.paperNote}</div>
         </div>
         <img src={logo} alt="Medicare" loading="lazy" />

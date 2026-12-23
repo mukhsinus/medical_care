@@ -115,10 +115,13 @@ const en: Dict = {
     lead: "For clinics, laboratories, dentists and\u00a0pharmacies",
     invoice: "Instant invoice",
     invoiceText: "The invoice fills in while you fill the box. All that is left is to type the tax ID and\u00a0download the PDF.",
+    request: "Instant order form",
+    requestText: "The form fills in while you fill the box. All that is left is to type the tax ID and\u00a0download the PDF. A\u00a0manager will send the invoice.",
     repeat: "Order it again",
     repeatText: "One button puts your last order back into the box. You can still change the quantities.",
     excel: "List from Excel",
     excelText: "Paste the columns or upload the file. The shop sorts it into products and\u00a0sizes.",
+    bill: "Invoice",
     paper: "Order request",
     paperNote: "A sample, filled in from the box",
     buyer: "Buyer: [name of the clinic], tax ID [000\u00a0000\u00a0000]",
@@ -370,7 +373,7 @@ const en: Dict = {
 
   login: {
     title: "Your account",
-    text: "All your orders, repeats with one button and\u00a0invoices. Type your phone number, we will guide you from there.",
+    text: "All your orders, repeats with one button and\u00a0PDF documents. Type your phone number, we will guide you from there.",
     phone: "Phone number",
     next: "Next",
     other: "Another number",

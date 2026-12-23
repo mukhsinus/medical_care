@@ -454,6 +454,193 @@
   margin: 10px 0 24px;
 }
 
+/* ---------- about, contacts, rules ---------- */
+
+.about-top {
+  padding-bottom: 60px;
+}
+.facts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 40px;
+  padding: 18px var(--pad) 22px;
+  background: var(--c);
+  color: var(--i);
+}
+.facts b {
+  font-size: clamp(60px, 11.5vw, 230px);
+  font-weight: 800;
+  font-stretch: 86%;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.facts span {
+  max-width: 16em;
+  font-size: clamp(21px, 2.1vw, 42px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.thirds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 40px;
+}
+.h2 + .thirds {
+  margin-top: 40px;
+}
+.thirds > * {
+  padding-top: 16px;
+  border-top: 2px solid var(--k);
+}
+.thirds .h3 {
+  margin-bottom: 12px;
+}
+.thirds > * > .go {
+  display: flex;
+  overflow-wrap: anywhere;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 14px;
+  font-size: 20px;
+  font-weight: 550;
+}
+.now::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--grey);
+}
+.now[data-open="true"]::before {
+  background: #17a673;
+  animation: beat 1.6s infinite;
+}
+@keyframes beat {
+  50% {
+    box-shadow: 0 0 0 8px rgba(23, 166, 115, 0.22);
+  }
+}
+.tel-big {
+  display: block;
+  font-size: 9.4vw;
+  font-weight: 800;
+  font-stretch: 108%;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.tel-big:hover {
+  color: var(--red);
+}
+/* the footer would repeat the same number right away */
+main:has(.contacts) + .foot .foot-num {
+  display: none;
+}
+.regions a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 40px;
+  padding: 22px var(--pad) 24px;
+  background: var(--c);
+  color: var(--i);
+  font-size: clamp(26px, 3.5vw, 70px);
+  font-stretch: 86%;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  transition: padding 0.3s var(--ease);
+}
+.regions a:hover {
+  padding-top: 38px;
+  padding-bottom: 40px;
+}
+.regions span {
+  font-weight: 650;
+}
+.regions b {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.week > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 300px;
+  padding: 5px 0;
+  font-weight: 550;
+}
+.faq ul {
+  margin-top: 36px;
+  border-bottom: 2px solid var(--k);
+}
+.faq li {
+  border-top: 2px solid var(--k);
+}
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 88px;
+  padding: 16px 0;
+  font-size: clamp(23px, 2.75vw, 56px);
+  font-weight: 750;
+  font-stretch: 84%;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary svg {
+  flex: none;
+  transition: transform 0.3s var(--ease);
+}
+.faq details[open] summary svg {
+  transform: rotate(180deg);
+}
+.faq details p {
+  max-width: 34em;
+  padding: 0 0 28px;
+  font-size: 20px;
+  font-weight: 500;
+}
+.rules {
+  margin-top: 44px;
+}
+.rules > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px 40px;
+  padding: 22px 0 26px;
+  border-top: 2px solid var(--k);
+}
+.rules dd {
+  max-width: 38em;
+  font-size: 19px;
+}
+.missing {
+  display: grid;
+  align-content: end;
+  min-height: min(760px, calc(100vh - var(--head)));
+  padding: 40px var(--pad) 56px;
+  background: #ff93b4;
+  color: #33071a;
+}
+.missing .lead {
+  margin: 24px 0 32px;
+}
+
 @media (max-width: 1180px) {
   .past-go {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -476,7 +663,9 @@
   .order-in,
   .data,
   .entry,
-  .usual ul {
+  .usual ul,
+  .thirds,
+  .rules > div {
     grid-template-columns: minmax(0, 1fr);
   }
   .entry {
@@ -638,5 +827,56 @@
   }
   .peek-h {
     font-size: 16vw;
+  }
+  .facts li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px 20px;
+  }
+  .facts b {
+    font-size: 19vw;
+  }
+  .thirds {
+    gap: 28px;
+  }
+  .tel-big {
+    font-size: 10.6vw;
+    font-stretch: 98%;
+    line-height: 1.3;
+  }
+  .regions a {
+    display: block;
+    padding: 16px;
+    font-size: 24px;
+  }
+  .regions a:hover {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .regions b {
+    display: block;
+    font-size: 34px;
+  }
+  .faq ul {
+    margin-top: 22px;
+  }
+  .faq summary {
+    min-height: 68px;
+    gap: 16px;
+  }
+  .faq summary svg {
+    width: 20px;
+  }
+  .faq details p {
+    padding-bottom: 20px;
+    font-size: 18px;
+  }
+  .rules {
+    margin-top: 28px;
+  }
+  .rules dd {
+    font-size: 18px;
+  }
+  .missing {
+    padding-bottom: 36px;
   }
 }

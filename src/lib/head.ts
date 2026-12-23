@@ -11,7 +11,16 @@ function tag(selector: string, create: () => HTMLElement, attr: string, value: s
   el.setAttribute(attr, value);
 }
 const meta = (key: "name" | "property", name: string, value: string) =>
-  tag(`meta[${key}="${name}"]`, () => Object.assign(document.createElement("meta"), key === "name" ? { name } : {}), "content", value);
+  tag(
+    `meta[${key}="${name}"]`,
+    () => {
+      const el = document.createElement("meta");
+      el.setAttribute(key, name);
+      return el;
+    },
+    "content",
+    value,
+  );
 const link = (rel: string, lang: string, href: string) =>
   tag(
     `link[rel="${rel}"]${lang ? `[hreflang="${lang}"]` : ""}`,

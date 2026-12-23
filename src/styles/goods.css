@@ -813,3 +813,10 @@ a.oline-name:hover {
     font-size: 13px;
   }
 }
+@media (max-width: 940px) {
+  .disc {
+    min-width: 62px;
+    height: 62px;
+    font-size: 18px;
+  }
+}

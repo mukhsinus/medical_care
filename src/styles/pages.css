@@ -459,7 +459,7 @@
 .about-top {
   padding-bottom: 60px;
 }
-.facts li {
+.about-facts li {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: center;
@@ -468,7 +468,7 @@
   background: var(--c);
   color: var(--i);
 }
-.facts b {
+.about-facts b {
   font-size: clamp(60px, 11.5vw, 230px);
   font-weight: 800;
   font-stretch: 86%;
@@ -476,7 +476,7 @@
   letter-spacing: -0.05em;
   white-space: nowrap;
 }
-.facts span {
+.about-facts span {
   max-width: 16em;
   font-size: clamp(21px, 2.1vw, 42px);
   font-weight: 650;
@@ -828,11 +828,11 @@ main:has(.contacts) + .foot .foot-num {
   .peek-h {
     font-size: 16vw;
   }
-  .facts li {
+  .about-facts li {
     grid-template-columns: minmax(0, 1fr);
     padding: 14px 16px 20px;
   }
-  .facts b {
+  .about-facts b {
     font-size: 19vw;
   }
   .thirds {

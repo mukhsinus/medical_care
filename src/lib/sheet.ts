@@ -216,29 +216,29 @@ export function linesOf(grid: Grid): TableLine[] {
   return out;
 }
 
-/** Everything about goods in a file. Throws a SheetError that says what is wrong. */
-export async function readFile(file: File): Promise<TableLine[]> {
+/** All tables of a file. Throws a SheetError that says what is wrong. */
+export async function readGrids(file: File): Promise<Grid[]> {
   if (file.size > MAX_BYTES) throw new SheetError("bad");
   const bytes = new Uint8Array(await file.arrayBuffer());
-  let grids: Grid[];
   try {
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
       const files = unzip(bytes);
       const word = files.get("word/document.xml");
-      grids = word ? await readDocument(word) : await readWorkbook(files);
-    } else if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new SheetError("old");
-    else {
-      const text = decode(bytes);
-      if (text.includes("\u0000")) throw new SheetError("bad");
-      grids = /<table/i.test(text)
-        ? [...new DOMParser().parseFromString(text, "text/html").querySelectorAll("table")].map((x) => [...x.rows].map((r) => [...r.cells].map((c) => tidy(c.textContent))))
-        : [splitTable(text)];
+      return word ? await readDocument(word) : await readWorkbook(files);
     }
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new SheetError("old");
+    const text = decode(bytes);
+    if (text.includes("\u0000")) throw new SheetError("bad");
+    return /<table/i.test(text)
+      ? [...new DOMParser().parseFromString(text, "text/html").querySelectorAll("table")].map((x) => [...x.rows].map((r) => [...r.cells].map((c) => tidy(c.textContent))))
+      : [splitTable(text)];
   } catch (e) {
     throw e instanceof SheetError ? e : new SheetError("bad");
   }
-  // a workbook may start with a cover: the sheet with most goods is the list
-  const best = grids.map(linesOf).sort((a, b) => b.length - a.length)[0];
+}
+/** Goods from a file. A workbook may start with a cover: the sheet with most goods is the list. */
+export async function readFile(file: File): Promise<TableLine[]> {
+  const best = (await readGrids(file)).map(linesOf).sort((a, b) => b.length - a.length)[0];
   if (!best?.length) throw new SheetError("empty");
   return best;
 }

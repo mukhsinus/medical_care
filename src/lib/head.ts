@@ -45,9 +45,11 @@ export function useHead({ title, description, hidden, image }: Head) {
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = /medicare/i.test(title) ? title : `${title} · Medicare`;
-    const [, lang, ...rest] = pathname.split("/");
+    const [, first, ...rest] = pathname.split("/");
+    // the pages for managers have no language in the address and are always in Russian
+    const lang = LANGS.find((l) => l === first) ?? "ru";
     const path = rest.filter(Boolean).join("/");
-    document.documentElement.lang = lang || "uz";
+    document.documentElement.lang = lang;
     if (description) {
       meta("name", "description", description);
       meta("property", "og:description", description);
@@ -55,6 +57,7 @@ export function useHead({ title, description, hidden, image }: Head) {
     meta("property", "og:title", document.title);
     meta("property", "og:image", SITE + (image ?? "/og.jpg"));
     meta("name", "robots", hidden ? "noindex" : "index, follow");
+    if (hidden) return document.head.querySelectorAll('link[rel="canonical"], link[rel="alternate"]').forEach((el) => el.remove());
     const href = (l: string) => `${SITE}/${l}${path ? `/${path}` : ""}`;
     link("canonical", "", href(lang));
     for (const l of LANGS) link("alternate", l, href(l));

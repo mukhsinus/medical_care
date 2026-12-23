@@ -54,7 +54,7 @@ export interface Order {
 }
 
 export const getOrder = (id: string, key?: string) => api<{ order: Order }>(`/api/orders/${id}${key ? `?k=${key}` : ""}`, { guestOk: true }).then((r) => r.order);
-export const invoiceUrl = (o: Order, lang: Lang) => `${API_URL}/api/orders/${o.id}/invoice.pdf?k=${o.key}&lang=${lang}`;
+export const invoiceUrl = (o: Pick<Order, "id" | "key">, lang: Lang) => `${API_URL}/api/orders/${o.id}/invoice.pdf?k=${o.key}&lang=${lang}`;
 export const orderPath = (o: Pick<Order, "id" | "key">) => `/order/${o.id}/${o.key}`;
 export const isActive = (o: Order) => o.status === "new" || o.status === "confirmed" || o.status === "shipped";
 export const itemName = (i: OrderItem, lang: Lang) => (i.id && variants.has(i.id) ? variantName(variants.get(i.id)!, lang) : i.name);

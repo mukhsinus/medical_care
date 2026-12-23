@@ -21,7 +21,7 @@ export default function About() {
         <h1 className="h1">{t.about.title}</h1>
         <p className="lead">{t.about.text}</p>
       </section>
-      <ul className="facts">
+      <ul className="about-facts">
         {facts.map(([big, text], i) => (
           <li key={big} style={{ "--c": COLOURS[i][0], "--i": COLOURS[i][1] } as CSSProperties}>
             <b>{big}</b>

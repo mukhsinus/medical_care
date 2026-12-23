@@ -410,9 +410,16 @@ const usual = (p: Product) => {
   return list[Math.floor((sizes - 1) / 2) * (p.colors?.length ?? 1)] ?? list[0];
 };
 
+/** The quantity from a table; `unit` is what is written beside it: "шт", "уп". */
+export interface Given {
+  n: number;
+  unit?: string;
+}
 /** `prefer` puts forward what is in the warehouse. */
-export function readLine(raw: string, given = 0, prefer: (id: string) => boolean = () => false): OrderLine {
-  const counted: Counted = given > 0 ? { n: given, rest: ` ${plain(raw)} `, sure: true } : quantityOf(raw);
+export function readLine(raw: string, given?: Given, prefer: (id: string) => boolean = () => false): OrderLine {
+  const counted: Counted = given?.n
+    ? { n: given.n, rest: ` ${plain(raw)} `, sure: true, pieces: PIECES.test(plain(given.unit ?? "")) }
+    : quantityOf(raw);
   if (counted.apart) {
     const line = readCounted(raw, counted.apart, prefer);
     if (line.sizeFromNumber) return line;
@@ -584,10 +591,10 @@ export function readOrder(text: string, prefer?: (id: string) => boolean): Order
     for (const part of row) {
       if (last && isTail(part)) {
         last += ` ${part}`;
-        out[out.length - 1] = readLine(last, 0, prefer);
+        out[out.length - 1] = readLine(last, undefined, prefer);
       } else if (/\p{L}{2}|\d\/\d/u.test(part)) {
         last = part;
-        out.push(readLine(part, 0, prefer));
+        out.push(readLine(part, undefined, prefer));
       }
     }
   }

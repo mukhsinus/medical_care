@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createServer } from "vite";
 
-let vite, parse;
+let vite, parse, sheet, format;
 before(async () => {
   vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
   parse = await vite.ssrLoadModule("/src/lib/parse.ts");
+  sheet = await vite.ssrLoadModule("/src/lib/sheet.ts");
+  format = await vite.ssrLoadModule("/src/lib/format.ts");
 });
 after(() => vite.close());
 
@@ -126,4 +128,40 @@ test("catalog search finds every form of a word", () => {
   assert.ok(ids("тонометр").includes(178));
   assert.ok(ids("132/20").length >= 6);
   assert.equal(ids("холодильник").length, 0);
+});
+
+/** Columns copied from a spreadsheet, the way they come from the clipboard. */
+const table = (text) => sheet.linesOf(sheet.splitTable(text)).map((l) => `${l.name} = ${l.n}${l.unit ? ` ${l.unit}` : ""}`);
+
+test("a table: names, sizes and quantities are found, the rest is left out", () => {
+  assert.deepEqual(
+    table("Заявка клиники\n\n№ п/п\tНаименование\tЕд. изм.\tКол-во\tЦена\tСумма\n1\tКатетер, 20G\tшт\t50\t5620\t281000\n2\tПерчатки M\tуп\t1 000\t40000\t40000000\n\tИтого\t\t\t\t40281000"),
+    ["Катетер, 20G = 50 шт", "Перчатки M = 1000 уп"],
+  );
+  // no heading; the first numbers are the numbers of the rows
+  assert.deepEqual(table("1\tбинт 7х14\t100\n2\tвата\t20\n3\tмаски\t5"), ["бинт 7х14 = 100", "вата = 20", "маски = 5"]);
+  assert.deepEqual(table("катетер 22G\t50"), ["катетер 22G = 50"]);
+  // one name over several sizes
+  assert.deepEqual(table("Товар\tРазмер\tКоличество\nПерчатки\tS\t5\n\tM\t10"), ["Перчатки S = 5", "Перчатки M = 10"]);
+  // a price list: only the rows that are filled in
+  assert.deepEqual(table("Наименование\tЦена\tОстаток\tЗаказ\nБинт\t3900\t40\t\nВата\t2000\t7\t30\nМарля\t100\t1\t0"), ["Вата = 30"]);
+  assert.deepEqual(table('"Бинт ""тканый"", 7 м\nх 14 см"\t12'), ['Бинт "тканый", 7 м х 14 см = 12']);
+  assert.deepEqual(table("50\t100\n1\t2"), []);
+});
+
+test("a hundred pieces from a table are packs where goods are sold by the pack", () => {
+  assert.equal(short(parse.readLine("Салфетки спиртовые", { n: 300, unit: "шт" })), "155|| x3");
+  assert.equal(short(parse.readLine("Салфетки спиртовые", { n: 3, unit: "уп" })), "155|| x3");
+});
+
+test("a phone number in any form", () => {
+  for (const text of ["901234567", "+998901234567", "998 90 123 45 67", "8 90 123-45-67", "00998901234567", "+998 998901234567"]) assert.equal(format.formatPhone(text), "+998 90 123-45-67", text);
+  assert.equal(format.formatPhone("998765432"), "+998 99 876-54-32");
+  assert.equal(format.formatPhone("+79161234567"), "+79161234567");
+  assert.equal(format.phoneReady("90123456"), false);
+  assert.equal(format.phoneReady("+998 99 876-54-32"), true);
+  let typed = "";
+  for (const c of "901234567") typed = format.typePhone(typed + c, typed);
+  assert.equal(typed, "+998 90 123-45-67");
+  assert.equal(format.typePhone("+998 90 123-45-6", typed), "+998 90 123-45-6");
 });

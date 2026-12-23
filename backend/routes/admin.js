@@ -1,358 +1,334 @@
-/**
- * Admin Routes
- * All routes require authentication AND admin role
- * 
- * Endpoints:
- * GET  /api/admin/users - list all users
- * PUT  /api/admin/users/:id - update user
- * DELETE /api/admin/users/:id - delete user
- * 
- * GET  /api/admin/stock - list all stock
- * POST /api/admin/stock - create stock entry
- * PUT  /api/admin/stock/:productId - update stock
- * DELETE /api/admin/stock/:productId - delete stock entry
- */
-
+/** Everything for managers: orders, stock, clients, company details, Telegram chats. */
 const express = require("express");
-const router = express.Router();
-
+const mongoose = require("mongoose");
+const auth = require("../middleware/auth");
+const adminOnly = require("../middleware/adminAuth");
+const catalog = require("../lib/catalog");
+const company = require("../lib/company");
+const login = require("../lib/login");
+const orders = require("../lib/orders");
+const session = require("../lib/session");
+const stock = require("../lib/stock");
+const { normalizePhone } = require("../lib/phone");
+const { clean } = require("../lib/text");
+const { ApiError } = require("../lib/errors");
 const User = require("../models/User");
 const Stock = require("../models/Stock");
 const Order = require("../models/Order");
-const adminAuthMiddleware = require("../middleware/adminAuth");
-const authMiddleware = require("../middleware/auth");
+const BotChannel = require("../models/BotChannel");
 
-// Apply auth middleware first (checks authentication)
-router.use(authMiddleware);
+const router = express.Router();
+router.use(auth, adminOnly);
 
-// Then apply admin middleware (checks admin role)
-router.use(adminAuthMiddleware);
+const paging = (req, size) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || size));
+  return { page, limit, skip: (page - 1) * limit };
+};
+const pages = ({ page, limit }, total) => ({ total, page, limit, pages: Math.ceil(total / limit) });
+const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const checkId = (id) => {
+  if (!mongoose.isValidObjectId(id)) throw new ApiError(404, "NOT_FOUND", "Не найдено");
+  return id;
+};
+const noSecrets = "-password -resetPasswordToken -resetPasswordExpires";
 
-// ============================================================================
-// USER MANAGEMENT
-// ============================================================================
+/* ---------------------------------------------------------------- orders */
 
-/**
- * GET /api/admin/users
- * List all users with pagination and filtering
- */
-router.get("/users", async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
-    const skip = (page - 1) * limit;
+/** Orders of the previous site have no status, only what happened with the payment. */
+const STATUS_FILTER = {
+  new: { status: "new" },
+  confirmed: { $or: [{ status: "confirmed" }, { status: null, paymentStatus: "completed" }] },
+  shipped: { status: "shipped" },
+  delivered: { status: "delivered" },
+  cancelled: { $or: [{ status: "cancelled" }, { status: null, paymentStatus: { $in: ["cancelled", "failed", "refunded"] } }] },
+  unfinished: { status: null, paymentStatus: { $in: ["pending", "processing"] } },
+};
 
-    const users = await User.find({})
-      .select("-password") // Don't return passwords
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+function searchFilter(q) {
+  const text = clean(q, 100);
+  if (!text) return null;
+  const re = { $regex: literal(text), $options: "i" };
+  const or = [{ "customer.fullName": re }, { "customer.company": re }, { "customer.address": re }];
+  const digits = text.replace(/\D/g, "");
+  if (/^\d{4,9}$/.test(text)) or.push({ number: Number(text) });
+  if (digits.length >= 4) or.push({ "customer.phone": { $regex: digits.split("").join("\\D*") } });
+  if (/^[a-f0-9]{24}$/i.test(text)) or.push({ _id: text });
+  return { $or: or };
+}
 
-    const total = await User.countDocuments();
+router.get("/orders", async (req, res) => {
+  const p = paging(req, 30);
+  const search = searchFilter(req.query.q);
+  const byStatus = STATUS_FILTER[req.query.status];
+  const filter = { $and: [byStatus || {}, search || {}] };
+  const [list, total, ...counts] = await Promise.all([
+    Order.find(filter).sort({ createdAt: -1 }).skip(p.skip).limit(p.limit),
+    Order.countDocuments(filter),
+    ...Object.values(STATUS_FILTER).map((f) => Order.countDocuments(search ? { $and: [f, search] } : f)),
+  ]);
+  res.json({
+    orders: list.map((o) => orders.viewOrder(o, { manager: true })),
+    counts: Object.fromEntries(Object.keys(STATUS_FILTER).map((k, i) => [k, counts[i]])),
+    pagination: pages(p, total),
+  });
+});
 
-    res.json({
-      users,
-      pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit),
+const orderById = async (id) => {
+  const order = await Order.findById(checkId(id));
+  if (!order) throw new ApiError(404, "NO_ORDER", "Заказ не найден");
+  return order;
+};
+
+router.get("/orders/:id", async (req, res) => {
+  res.json({ order: orders.viewOrder(await orderById(req.params.id), { manager: true }) });
+});
+
+/** Change the status, mark an invoice as paid or not, keep a note for the team. */
+router.patch("/orders/:id", async (req, res) => {
+  let order = await orderById(req.params.id);
+  const { status, paid, managerNote } = req.body || {};
+
+  if (managerNote !== undefined) await Order.updateOne({ _id: order._id }, { $set: { managerNote: clean(managerNote, 2000) } });
+
+  if (typeof paid === "boolean" && paid !== orders.isPaid(order)) {
+    if (order.providerTransactionId)
+      throw new ApiError(409, "PAID_ONLINE", "Оплату и возврат через Payme, Click или Uzum отмечает сама платёжная система");
+    if (paid) await orders.markPaid({ _id: order._id, paymentStatus: order.paymentStatus }, { paymentProvider: "invoice", callbackVerified: false });
+    else
+      await Order.updateOne(
+        { _id: order._id },
+        { $set: { paymentStatus: "pending" }, $unset: { paidAt: 1 }, $push: { history: { status: "unpaid", by: "manager", at: new Date() } } }
+      );
+  }
+
+  if (status !== undefined) {
+    if (!["new", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) throw new ApiError(400, "BAD_STATUS", "Такого статуса нет");
+    order = await orderById(req.params.id);
+    if (status !== order.status) {
+      order = await orders.setStatus(order, status, { by: "manager", note: req.user.name });
+      orders.notifyClient(order, status);
+    }
+  }
+  res.json({ order: orders.viewOrder(await orderById(req.params.id), { manager: true }) });
+});
+
+/* ---------------------------------------------------------------- stock */
+
+/** All variants of the catalog with what is known about them, one row each. */
+router.get("/stock/table", async (req, res) => {
+  const known = new Map();
+  for (const r of await Stock.find().lean())
+    known.set(catalog.variantId({ productId: r.productId, size: catalog.shortKey(r.size), color: catalog.shortKey(r.color) }), r);
+  res.json({
+    rows: catalog.allVariants().map((v) => {
+      const r = known.get(v.id);
+      return {
+        id: v.id,
+        name: catalog.variantName(v, "ru"),
+        section: v.product.section,
+        unit: v.unit,
+        catalogPrice: v.price,
+        price: r && r.price != null ? r.price : null,
+        quantity: r ? r.quantity : null, // null: nobody has filled it in yet
+        isAvailable: r ? r.isAvailable !== false : true,
+        fiscal: !!v.ikpu,
+      };
+    }),
+  });
+});
+
+/** Save many rows at once: the table in the admin page and a list from Excel both come here. */
+router.put("/stock/bulk", async (req, res) => {
+  const rows = req.body && req.body.rows;
+  if (!Array.isArray(rows) || !rows.length) throw new ApiError(400, "EMPTY", "Нет строк для сохранения");
+  const problems = [];
+  const work = [];
+  for (const row of rows.slice(0, 2000)) {
+    const [productId, size, color] = String((row && row.id) || "").split("|");
+    const v = catalog.findVariant({ productId, size, color });
+    const set = { updatedBy: req.user._id };
+    if (!v) {
+      problems.push({ id: row && row.id, problem: "нет такого товара" });
+      continue;
+    }
+    const whole = (x) => Number.isInteger(x) && x >= 0 && x <= 100_000_000;
+    if (row.quantity !== undefined) {
+      if (!whole(row.quantity)) {
+        problems.push({ id: v.id, problem: "остаток должен быть целым числом" });
+        continue;
+      }
+      set.quantity = row.quantity;
+    }
+    if (row.price !== undefined) {
+      if (row.price !== null && !(whole(row.price) && row.price > 0)) {
+        problems.push({ id: v.id, problem: "цена должна быть целым числом больше нуля" });
+        continue;
+      }
+      set.price = row.price === v.price ? null : row.price; // the catalog price needs no copy
+    }
+    if (typeof row.isAvailable === "boolean") set.isAvailable = row.isAvailable;
+    set.productName = catalog.variantName(v, "ru");
+    work.push({
+      updateOne: {
+        filter: { productId: v.productId, size: catalog.fullSize(v.size), color: catalog.fullColor(v.color) },
+        update: { $set: set, $setOnInsert: { createdBy: req.user._id, minStockLevel: 10, ...(set.quantity === undefined ? { quantity: 0 } : {}), ...(set.isAvailable === undefined ? { isAvailable: true } : {}) } },
+        upsert: true,
       },
     });
-  } catch (err) {
-    console.error("❌ Get users error:", err);
-    res.status(500).json({ error: "Failed to fetch users" });
   }
+  if (work.length) await Stock.bulkWrite(work, { ordered: false });
+  stock.changed();
+  res.json({ saved: work.length, problems });
 });
 
-/**
- * PUT /api/admin/users/:id
- * Update user details (name, phone, email, role, address)
- */
-router.put("/users/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { name, phone, email, role, address } = req.body;
+/* The four addresses below serve the previous admin page until it is replaced. */
 
-    // Validate role if provided
-    if (role && !["user", "admin"].includes(role)) {
-      return res.status(400).json({ error: "Invalid role. Must be 'user' or 'admin'" });
-    }
-
-    // Check if phone/email already exist (if changed)
-    if (phone) {
-      const existing = await User.findOne({ phone, _id: { $ne: id } });
-      if (existing) {
-        return res.status(400).json({ error: "Phone already in use" });
-      }
-    }
-
-    if (email) {
-      const existing = await User.findOne({ email, _id: { $ne: id } });
-      if (existing) {
-        return res.status(400).json({ error: "Email already in use" });
-      }
-    }
-
-    const updateData = {};
-    if (name) updateData.name = name;
-    if (phone) updateData.phone = phone;
-    if (email) updateData.email = email;
-    if (role) updateData.role = role;
-    if (address) updateData.address = address;
-
-    const user = await User.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    }).select("-password");
-
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    res.json({ message: "User updated successfully", user });
-  } catch (err) {
-    console.error("❌ Update user error:", err);
-    res.status(500).json({ error: "Failed to update user" });
-  }
-});
-
-/**
- * DELETE /api/admin/users/:id
- * Delete user account (irreversible)
- */
-router.delete("/users/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    // Prevent deleting yourself
-    if (String(req.userId) === String(id)) {
-      return res.status(400).json({ error: "Cannot delete your own account" });
-    }
-
-    const user = await User.findByIdAndDelete(id);
-
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    res.json({ message: "User deleted successfully" });
-  } catch (err) {
-    console.error("❌ Delete user error:", err);
-    res.status(500).json({ error: "Failed to delete user" });
-  }
-});
-
-/**
- * GET /api/admin/users/:id
- * Get detailed user information with orders
- */
-router.get("/users/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    // Get user info
-    const user = await User.findById(id).select("-password");
-    
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    // Get user's orders
-    const orders = await Order.find({ userId: id })
-      .sort({ date: -1 })
-      .lean();
-
-    res.json({
-      user,
-      orders,
-      summary: {
-        totalOrders: orders.length,
-        totalSpent: orders.reduce((sum, order) => sum + (order.amount || 0), 0),
-        lastOrderDate: orders.length > 0 ? orders[0].date : null,
-        completedOrders: orders.filter(o => o.paymentStatus === 'completed').length,
-        pendingOrders: orders.filter(o => o.paymentStatus === 'pending').length,
-      }
-    });
-  } catch (err) {
-    console.error("❌ Get user details error:", err);
-    res.status(500).json({ error: "Failed to fetch user details" });
-  }
-});
-
-// ============================================================================
-// STOCK MANAGEMENT
-// ============================================================================
-
-/**
- * GET /api/admin/stock
- * List all stock with pagination
- */
 router.get("/stock", async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 50;
-    const skip = (page - 1) * limit;
-
-    const stock = await Stock.find({})
-      .populate("updatedBy", "name email")
-      .sort({ productName: 1 })
-      .skip(skip)
-      .limit(limit);
-
-    const total = await Stock.countDocuments();
-
-    res.json({
-      stock,
-      pagination: {
-        total,
-        page,
-        limit,
-        pages: Math.ceil(total / limit),
-      },
-    });
-  } catch (err) {
-    console.error("❌ Get stock error:", err);
-    res.status(500).json({ error: "Failed to fetch stock" });
-  }
+  const p = paging(req, 50);
+  const [rows, total] = await Promise.all([Stock.find().sort({ productName: 1 }).skip(p.skip).limit(p.limit), Stock.countDocuments()]);
+  res.json({ stock: rows, pagination: pages(p, total) });
 });
 
-/**
- * POST /api/admin/stock
- * Create new stock entry
- * Supports multiple entries for the same product with different color/size combinations
- */
+const variantFilter = (productId, { size, color }) => ({ productId: parseInt(productId, 10), color: color || null, size: size || null });
+
 router.post("/stock", async (req, res) => {
-  try {
-    const { productId, productName, quantity, minStockLevel, isAvailable, color, size, price } =
-      req.body;
-
-    if (!productId || productId === undefined) {
-      return res
-        .status(400)
-        .json({ error: "productId is required" });
-    }
-
-    if (!productName) {
-      return res
-        .status(400)
-        .json({ error: "productName is required" });
-    }
-
-    // Check if stock already exists for this product+color+size combination
-    const existing = await Stock.findOne({ productId, color: color || null, size: size || null });
-    if (existing) {
-      return res.status(400).json({ 
-        error: "Stock entry already exists for this product variant", 
-        variant: { productId, color: color || null, size: size || null }
-      });
-    }
-
-    const stock = new Stock({
-      productId,
-      productName,
-      quantity: quantity || 0,
-      price: price != null ? price : null,
-      minStockLevel: minStockLevel || 10,
-      isAvailable: isAvailable !== false, // Default true
-      color: color || null,
-      size: size || null,
-      createdBy: req.userId,
-      updatedBy: req.userId,
-    });
-
-    await stock.save();
-
-    res.status(201).json({ message: "Stock entry created", stock });
-  } catch (err) {
-    console.error("❌ Create stock error:", err);
-    res.status(500).json({ error: "Failed to create stock entry" });
-  }
+  const { productId, productName, quantity, minStockLevel, isAvailable, color, size, price } = req.body || {};
+  if (!productId || !productName) return res.status(400).json({ error: "productId and productName are required" });
+  if (await Stock.exists(variantFilter(productId, { size, color })))
+    return res.status(400).json({ error: "Stock entry already exists for this product variant" });
+  const row = await Stock.create({
+    ...variantFilter(productId, { size, color }),
+    productName,
+    quantity: quantity || 0,
+    price: price != null ? price : null,
+    minStockLevel: minStockLevel || 10,
+    isAvailable: isAvailable !== false,
+    createdBy: req.user._id,
+    updatedBy: req.user._id,
+  });
+  stock.changed();
+  res.status(201).json({ message: "Stock entry created", stock: row });
 });
 
-/**
- * PUT /api/admin/stock/:productId
- * Update stock quantity and details
- * Supports color and size query parameters for variants
- * Example: PUT /api/admin/stock/123?color=red&size=1ml
- */
 router.put("/stock/:productId", async (req, res) => {
-  try {
-    const { productId } = req.params;
-    const { color, size } = req.query;
-    const { quantity, minStockLevel, isAvailable, notes, price } = req.body;
-
-    const stock = await Stock.findOne({ 
-      productId: parseInt(productId),
-      color: color || null, 
-      size: size || null 
-    });
-    
-    if (!stock) {
-      return res.status(404).json({ 
-        error: "Stock entry not found", 
-        searched: { productId, color: color || null, size: size || null }
-      });
-    }
-
-    // Store old values for audit log
-    const oldQuantity = stock.quantity;
-    const oldPrice = stock.price;
-    const oldMinStockLevel = stock.minStockLevel;
-    const oldIsAvailable = stock.isAvailable;
-    
-    if (quantity !== undefined) stock.quantity = quantity;
-    if (price !== undefined) stock.price = price;
-    if (minStockLevel !== undefined) stock.minStockLevel = minStockLevel;
-    if (isAvailable !== undefined) stock.isAvailable = isAvailable;
-    if (notes !== undefined) stock.notes = notes;
-
-    stock.updatedBy = req.userId;
-
-    await stock.save();
-
-    res.json({ message: "Stock updated successfully", stock });
-  } catch (err) {
-    console.error("❌ Update stock error:", err);
-    res.status(500).json({ error: "Failed to update stock" });
-  }
+  const row = await Stock.findOne(variantFilter(req.params.productId, req.query));
+  if (!row) return res.status(404).json({ error: "Stock entry not found" });
+  for (const key of ["quantity", "price", "minStockLevel", "isAvailable", "notes"]) if (req.body[key] !== undefined) row[key] = req.body[key];
+  row.updatedBy = req.user._id;
+  await row.save();
+  stock.changed();
+  res.json({ message: "Stock updated successfully", stock: row });
 });
 
-/**
- * DELETE /api/admin/stock/:productId
- * Delete stock entry
- * Supports color and size query parameters for variants
- * Example: DELETE /api/admin/stock/123?color=red&size=1ml
- */
 router.delete("/stock/:productId", async (req, res) => {
-  try {
-    const { productId } = req.params;
-    const { color, size } = req.query;
+  const row = await Stock.findOneAndDelete(variantFilter(req.params.productId, req.query));
+  if (!row) return res.status(404).json({ error: "Stock entry not found" });
+  stock.changed();
+  console.log("[STOCK] deleted by", String(req.user._id), row.productId, row.size, row.color, "quantity", row.quantity);
+  res.json({ message: "Stock entry deleted successfully" });
+});
 
-    const stock = await Stock.findOneAndDelete({ 
-      productId: parseInt(productId),
-      color: color || null, 
-      size: size || null 
-    });
+/* ---------------------------------------------------------------- clients */
 
-    if (!stock) {
-      return res.status(404).json({ 
-        error: "Stock entry not found", 
-        searched: { productId, color: color || null, size: size || null }
-      });
-    }
+router.get("/users", async (req, res) => {
+  const p = paging(req, 20);
+  const text = clean(req.query.q, 100);
+  const digits = text.replace(/\D/g, "");
+  const re = { $regex: literal(text), $options: "i" };
+  const filter = text
+    ? { $or: [{ name: re }, { email: re }, { company: re }, ...(digits.length >= 4 ? [{ phone: { $regex: digits.split("").join("\\D*") } }] : [])] }
+    : {};
+  const [users, total] = await Promise.all([
+    User.find(filter).select(noSecrets).sort({ createdAt: -1 }).skip(p.skip).limit(p.limit),
+    User.countDocuments(filter),
+  ]);
+  res.json({ users, pagination: pages(p, total) });
+});
 
-    // Fetch admin name for logging
-    const admin = await User.findById(req.userId).select('name');
-    const adminName = admin ? admin.name : 'Unknown Admin';
-    const timestamp = new Date().toISOString();
-    const logEntry = `[STOCK DELETE] Timestamp: ${timestamp} | Admin: ${adminName} (${req.userId}) | Product: ${productId} (${stock.productName}) | Variant: Color=${stock.color || 'N/A'}, Size=${stock.size || 'N/A'} | Deleted Qty: ${stock.quantity}`;
-    console.log("✅", logEntry);
-    res.json({ message: "Stock entry deleted successfully" });
-  } catch (err) {
-    console.error("❌ Delete stock error:", err);
-    res.status(500).json({ error: "Failed to delete stock entry" });
+router.get("/users/:id", async (req, res) => {
+  const user = await User.findById(checkId(req.params.id)).select(noSecrets);
+  if (!user) return res.status(404).json({ error: "User not found" });
+  const list = await Order.find({ userId: user._id }).sort({ createdAt: -1 });
+  res.json({
+    user,
+    orders: list,
+    list: list.map((o) => orders.viewOrder(o, { manager: true })),
+    summary: {
+      totalOrders: list.length,
+      totalSpent: list.filter(orders.isPaid).reduce((sum, o) => sum + (o.amount || 0), 0),
+      lastOrderDate: list.length ? list[0].createdAt || list[0].date : null,
+      completedOrders: list.filter(orders.isPaid).length,
+      pendingOrders: list.filter((o) => orders.statusOf(o) === "new").length,
+    },
+  });
+});
+
+router.put("/users/:id", async (req, res) => {
+  const user = await User.findById(checkId(req.params.id));
+  if (!user) return res.status(404).json({ error: "User not found" });
+  const { name, phone, email, role, address, addressText } = req.body || {};
+  if (role && !["user", "admin"].includes(role)) return res.status(400).json({ error: "Invalid role. Must be 'user' or 'admin'" });
+  if (role && role !== "admin" && String(user._id) === req.userId) throw new ApiError(400, "OWN_ROLE", "Нельзя снять права администратора с себя");
+  if (phone) {
+    const normal = normalizePhone(phone);
+    if (!normal) throw new ApiError(400, "BAD_PHONE", "Проверьте номер телефона");
+    const other = await login.findByPhone(normal);
+    if (other && String(other._id) !== String(user._id)) return res.status(400).json({ error: "Phone already in use" });
+    if (normal !== normalizePhone(user.phone)) user.phoneVerified = false;
+    user.phone = normal;
   }
+  if (email !== undefined) {
+    user.email = login.normalizeEmail(email) || undefined;
+    if (user.email && (await User.exists({ email: user.email, _id: { $ne: user._id } }))) return res.status(400).json({ error: "Email already in use" });
+  }
+  if (name) user.name = clean(name, 120);
+  if (role) user.role = role;
+  if (address) user.address = address;
+  if (addressText !== undefined) user.addressText = clean(addressText, 400) || undefined;
+  try {
+    await user.save();
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    return res.status(400).json({ error: "Email already in use" });
+  }
+  res.json({ message: "User updated successfully", user: await User.findById(user._id).select(noSecrets) });
+});
+
+router.delete("/users/:id", async (req, res) => {
+  if (req.params.id === req.userId) return res.status(400).json({ error: "Cannot delete your own account" });
+  const user = await User.findByIdAndDelete(checkId(req.params.id));
+  if (!user) return res.status(404).json({ error: "User not found" });
+  await session.closeAll(user._id);
+  res.json({ message: "User deleted successfully" });
+});
+
+/** For a client who cannot get in: a link that works once within a day. */
+router.post("/users/:id/login-link", async (req, res) => {
+  const user = await User.findById(checkId(req.params.id));
+  if (!user) return res.status(404).json({ error: "User not found" });
+  if (user.role === "admin" && String(user._id) !== req.userId) throw new ApiError(403, "ADMIN_LINK", "Ссылку для другого администратора выдать нельзя");
+  res.json({ url: await login.makeLink(user, 24 * 3600 * 1000, catalog.lang(req.body?.locale)) });
+});
+
+/* ---------------------------------------------------------------- settings */
+
+router.get("/company", async (req, res) => {
+  const value = await company.getCompany();
+  res.json({ company: value, complete: company.isComplete(value) });
+});
+router.put("/company", async (req, res) => {
+  const value = await company.saveCompany(req.body, req.user._id);
+  res.json({ company: value, complete: company.isComplete(value) });
+});
+
+router.get("/telegram", async (req, res) => {
+  const chats = await BotChannel.find().lean();
+  res.json({ bot: await login.botName(), chats: chats.map((c) => ({ chatId: c.chatId, title: c.title || "", type: c.type })) });
+});
+router.delete("/telegram/:chatId", async (req, res) => {
+  await BotChannel.deleteOne({ chatId: String(req.params.chatId) });
+  res.json({ ok: true });
 });
 
 module.exports = router;

@@ -1,391 +1,112 @@
-// backend/routes/auth.js
 const express = require("express");
-const router = express.Router();
-
-console.log(">> auth routes loaded");
-
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const crypto = require("crypto");
-
+const login = require("../lib/login");
+const session = require("../lib/session");
+const telegram = require("../lib/telegram");
 const sendEmail = require("../utils/sendEmail");
-const { sendNotification } = require("../utils/telegramNotifier");
-
 const User = require("../models/User");
-const RefreshToken = require("../models/RefreshToken");
+const { ApiError } = require("../lib/errors");
+const { limit } = require("../lib/rateLimit");
+const { normalizePhone, formatPhone } = require("../lib/phone");
+const { clean, escapeHtml } = require("../lib/text");
+const { lang } = require("../lib/catalog");
 
-// Dynamic import for uuid (ES module) with synchronous-like behavior
-let uuidv4;
-let uuidReady = false;
+const router = express.Router();
+const MIN = 60_000;
+const byPhone = (req) => normalizePhone(req.body?.phone);
+const byName = (req) => String(req.body?.identifier || req.body?.nameOrEmail || req.body?.email || "").trim().toLowerCase();
 
-// Start loading uuid immediately
-import("uuid").then((module) => {
-  uuidv4 = module.v4;
-  uuidReady = true;
-}).catch((err) => {
-  console.error("[AUTH] Failed to import uuid:", err);
-  // Fallback: create a simple UUID function if import fails
-  const crypto = require("crypto");
-  uuidv4 = () => {
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
-      const r = Math.random() * 16 | 0;
-      const v = c === "x" ? r : (r & 0x3 | 0x8);
-      return v.toString(16);
-    });
-  };
-  uuidReady = true;
+const phoneOf = (req) => {
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) throw new ApiError(400, "BAD_PHONE", "Проверьте номер телефона");
+  return phone;
+};
+
+/** Step one: the phone. The answer says which ways in this person has. */
+router.post("/start", limit("start", 10 * MIN, 40), async (req, res) => {
+  res.json(await login.options(phoneOf(req)));
 });
 
-const ACCESS_TTL = "15m";
-const REFRESH_DAYS = 30;
-const REFRESH_COOKIE_NAME = "refreshToken";
-
-/* ===================== HELPERS ===================== */
-
-function createAccessToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: ACCESS_TTL,
-  });
-}
-
-async function createAndSendRefreshToken(res, user, req) {
-  // Wait for uuid to be ready if not already
-  let attempts = 0;
-  while (!uuidReady && attempts < 100) {
-    await new Promise(resolve => setTimeout(resolve, 10));
-    attempts++;
-  }
-  
-  if (!uuidv4) {
-    throw new Error("UUID module failed to load");
-  }
-  
-  const value = uuidv4() + "." + crypto.randomBytes(32).toString("hex");
-
-  await RefreshToken.create({
-    token: value,
-    userId: user._id,
-    ip: req.ip,
-    userAgent: req.get("User-Agent"),
-    expiresAt: new Date(Date.now() + REFRESH_DAYS * 24 * 60 * 60 * 1000),
-  });
-
-  // Set cookie for browsers that support it (Android, some desktop)
-  // For Safari on iOS, this won't work due to ITP, but localStorage is used instead
-  const host = req.hostname || req.host || "localhost";
-  const isLocalhost = host.includes("localhost") || host.includes("127.0.0.1");
-  
-  res.cookie(REFRESH_COOKIE_NAME, value, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
-    // Don't set domain for same-site requests (Safari requirement)
-    path: "/",
-    maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000,
-  });
-
-  // Return token for storage in localStorage (Safari compatibility)
-  return value;
-}
-
-function clearRefreshCookie(res, req) {
-  // Match clearCookie settings to cookie creation
-  const host = req?.hostname || req?.host || "localhost";
-  const isLocalhost = host.includes("localhost") || host.includes("127.0.0.1");
-  
-  res.clearCookie(REFRESH_COOKIE_NAME, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
-    path: "/",
-  });
-}
-
-/* ===================== SIGNUP ===================== */
-
-async function handleRegister(req, res) {
-  try {
-    let { name, email, phone, password } = req.body;
-    // Prepend +998 if not present
-    if (phone && !phone.startsWith("+998")) {
-      phone = "+998" + phone.replace(/^\+?998?/, "");
-    }
-
-    // Log only non-sensitive data
-    console.log("[SIGNUP] Received signup request for:", { name, phone, hasPassword: !!password });
-
-    if (!name || !phone || !password) {
-      console.log("[SIGNUP] ❌ Missing required fields:", { name: !!name, phone: !!phone, password: !!password });
-      return res.status(400).json({ message: "name, phone, password required" });
-    }
-
-    // Password validation - minimum 6 characters
-    if (password.length < 6) {
-      console.log("[SIGNUP] ❌ Password too short:", phone);
-      return res.status(400).json({ 
-        message: "Password must be at least 6 characters long",
-        hint: "Please create a password with at least 6 symbols"
-      });
-    }
-
-    const exists = await User.findOne({ phone });
-    if (exists) {
-      console.log("[SIGNUP] ❌ User already exists:", phone);
-      return res.status(400).json({ message: "User already exists" });
-    }
-
-    const hash = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, phone, password: hash });
-
-    const accessToken = createAccessToken(user._id);
-    const refreshToken = await createAndSendRefreshToken(res, user, req);
-
-    // Format time in Uzbekistan timezone (UTC+5) - DD-MM-YYYY HH:MM:SS
-    const now = new Date();
-    const uzbekTime = new Date(now.getTime() + 5 * 60 * 60 * 1000);
-    const day = String(uzbekTime.getUTCDate()).padStart(2, '0');
-    const month = String(uzbekTime.getUTCMonth() + 1).padStart(2, '0');
-    const year = uzbekTime.getUTCFullYear();
-    const hours = String(uzbekTime.getUTCHours()).padStart(2, '0');
-    const minutes = String(uzbekTime.getUTCMinutes()).padStart(2, '0');
-    const seconds = String(uzbekTime.getUTCSeconds()).padStart(2, '0');
-    const timeStr = `${day}-${month}-${year} ${hours}:${minutes}:${seconds}`;
-
-    await sendNotification(
-      `<b>🆕 New user registered</b>
-    👤 Name: ${name}
-    📞 Phone: ${phone}
-    📧 Email: ${email || '-'}
-    🕒 Time: ${timeStr} (UTC+5)`,
-    );
-
-    console.log("[SIGNUP] ✅ User created:", { id: user._id, email });
-
-    return res.status(201).json({
-      accessToken,
-      refreshToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-      },
-    });
-  } catch (err) {
-    console.error("REGISTER ERROR:", err);
-    res.status(500).json({ message: "Registration failed" });
-  }
-}
-
-router.post("/signup", handleRegister);
-router.post("/register", handleRegister);
-
-/* ===================== LOGIN ===================== */
-
-router.post("/login", async (req, res) => {
-  try {
-    const { identifier, nameOrEmail, email, password } = req.body || {};
-    const loginId = (identifier || nameOrEmail || email || "").trim();
-
-    console.log("\n[LOGIN] 🔐 Login attempt");
-    console.log("[LOGIN] Identifier:", loginId);
-    console.log("[LOGIN] Password provided:", !!password);
-    console.log("[LOGIN] Request body keys:", Object.keys(req.body || {}));
-
-    if (!loginId || !password) {
-      console.log("[LOGIN] ❌ Missing fields - identifier:", !!loginId, "password:", !!password);
-      return res.status(400).json({ message: "identifier and password required" });
-    }
-
-    console.log("[LOGIN] 🔍 Searching for user in DB...");
-    const user = await User.findOne({
-      $or: [{ phone: loginId }, { name: loginId }, { email: loginId }],
-    });
-
-    if (!user) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    const ok = await bcrypt.compare(password, user.password);
-    
-    if (!ok) {
-      console.log("[LOGIN] ❌ Password does NOT match for user:", user.email);
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    console.log("[LOGIN] ✅ Password matches!");
-
-    console.log("[LOGIN] 🎫 Creating tokens...");
-    const accessToken = createAccessToken(user._id);
-    console.log("[LOGIN] ✅ Access token created");
-    
-    const refreshToken = await createAndSendRefreshToken(res, user, req);
-    console.log("[LOGIN] ✅ Refresh token created and cookie set");
-    
-    console.log("[LOGIN] 📤 Sending response...");
-    console.log("[LOGIN] Response data:", {
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      }
-    });
-
-    res.json({
-      accessToken,
-      refreshToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-        role: user.role || "user",
-      },
-    });
-    console.log("[LOGIN] ✅ Response sent successfully\n");
-    
-  } catch (err) {
-    console.error("[LOGIN] ❌ ERROR:", err.message);
-    console.error("[LOGIN] Stack:", err.stack);
-    res.status(500).json({ message: "Login failed" });
-  }
+/** Send a login code to Telegram, or give a link to the bot if we do not know the chat yet. */
+router.post("/code", limit("code-ip", 10 * MIN, 20), limit("code", 10 * MIN, 5, byPhone), async (req, res) => {
+  res.json(await login.requestCode(phoneOf(req), lang(req.body.locale)));
 });
 
-/* ===================== REFRESH ===================== */
+router.post("/verify", limit("verify", 10 * MIN, 40), async (req, res) => {
+  const { user, isNew, passwordCleared } = await login.verifyCode(req.body || {});
+  if (isNew) tellAboutNewUser(user);
+  res.json({ ...(await session.open(res, user, req)), isNew, passwordCleared });
+});
+
+/** New account. A password is optional: without it the way back in is a code from Telegram. */
+async function signup(req, res) {
+  const phone = phoneOf(req);
+  const name = clean(req.body.name, 120);
+  if (name.length < 2) throw new ApiError(400, "NEED_NAME", "Напишите, как к вам обращаться");
+  const { password } = req.body;
+  if (password) login.checkPassword(password);
+  if (await login.findByPhone(phone)) throw new ApiError(409, "PHONE_TAKEN", "Кабинет с этим номером уже есть, войдите");
+  const user = await login.createUser({ name, phone, password, email: login.normalizeEmail(req.body.email) });
+  tellAboutNewUser(user);
+  res.status(201).json(await session.open(res, user, req));
+}
+router.post("/signup", limit("signup", 60 * MIN, 20), signup);
+router.post("/register", limit("signup", 60 * MIN, 20), signup);
+
+const tellAboutNewUser = (user) =>
+  telegram.notifyManagers(`🆕 <b>Новый клиент</b>\n${escapeHtml(user.name)}, ${escapeHtml(formatPhone(user.phone))}`);
+
+router.post("/login", limit("login-ip", 10 * MIN, 60), limit("login", 10 * MIN, 10, byName), async (req, res) => {
+  const { identifier, nameOrEmail, email, phone, password } = req.body || {};
+  const user = await login.findByIdentifier(phone || identifier || nameOrEmail || email);
+  const ok = user && user.password && typeof password === "string" && (await bcrypt.compare(password, user.password));
+  if (!ok) throw new ApiError(400, "BAD_PASSWORD", "Номер или пароль не подходят");
+  await login.repairPhone(user);
+  res.json(await session.open(res, user, req));
+});
 
 router.post("/refresh", async (req, res) => {
-  try {
-    // Try to get token from body first (for Safari), then from cookie (fallback)
-    let value = req.body?.refreshToken || req.cookies?.[REFRESH_COOKIE_NAME];
-    
-    console.log("[REFRESH] Attempting token refresh. Has body token:", !!req.body?.refreshToken, "Has cookie token:", !!req.cookies?.[REFRESH_COOKIE_NAME]);
-    
-    if (!value) {
-      console.log("[REFRESH] ❌ No refresh token found in body or cookies");
-      return res.status(401).json({ message: "No refresh token" });
-    }
-
-    console.log("[REFRESH] ✅ Token found, validating...");
-    const stored = await RefreshToken.findOne({ token: value });
-    if (!stored || stored.expiresAt < new Date()) {
-      if (stored) await RefreshToken.deleteOne({ token: value });
-      clearRefreshCookie(res, req);
-      console.log("[REFRESH] ❌ Token invalid or expired");
-      return res.status(401).json({ message: "Refresh invalid" });
-    }
-
-    const user = await User.findById(stored.userId);
-    if (!user) {
-      await RefreshToken.deleteOne({ token: value });
-      clearRefreshCookie(res, req);
-      console.log("[REFRESH] ❌ User not found");
-      return res.status(401).json({ message: "User not found" });
-    }
-
-    await RefreshToken.deleteOne({ token: value });
-    const newRefreshToken = await createAndSendRefreshToken(res, user, req);
-
-    const accessToken = createAccessToken(user._id);
-
-    console.log("[REFRESH] ✅ Successfully created new tokens");
-    return res.json({
-      accessToken,
-      refreshToken: newRefreshToken,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-      },
-    });
-  } catch (err) {
-    console.error("REFRESH ERROR:", err);
-    res.status(500).json({ message: "Refresh failed" });
-  }
+  const fresh = await session.refresh(req, res);
+  if (!fresh) return res.status(401).json({ code: "NO_SESSION", message: "Войдите ещё раз" });
+  res.json(fresh);
 });
-
-/* ===================== LOGOUT ===================== */
 
 router.post("/logout", async (req, res) => {
-  try {
-    const value =
-      req.cookies?.[REFRESH_COOKIE_NAME] ||
-      req.body?.refreshToken;
-
-    if (value) {
-      await RefreshToken.deleteOne({ token: value });
-    }
-
-    clearRefreshCookie(res, req);
-    res.json({ message: "Logged out" });
-  } catch (err) {
-    console.error("LOGOUT ERROR:", err);
-    res.status(500).json({ message: "Logout failed" });
-  }
+  await session.close(req, res);
+  res.json({ ok: true, message: "Вы вышли" });
 });
 
-/* ===================== FORGOT PASSWORD ===================== */
-
-router.post("/forgot-password", async (req, res) => {
-  try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ message: "Email required" });
-
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: "User not found" });
-
-    const token = crypto.randomBytes(32).toString("hex");
-    user.resetPasswordToken = crypto.createHash("sha256").update(token).digest("hex");
-    user.resetPasswordExpires = Date.now() + 3600 * 1000;
-    await user.save();
-
-    const url = `${process.env.FRONTEND_URL}/reset-password?token=${token}&id=${user._id}`;
+/** A letter with a one-time link. The answer is the same whether the address is known or not. */
+router.post("/forgot-password", limit("forgot", 10 * MIN, 5), async (req, res) => {
+  if (!login.mailReady()) throw new ApiError(503, "NO_MAIL", "Почта не настроена, войдите через Telegram или напишите нам");
+  const user = req.body?.phone ? await login.findByPhone(req.body.phone) : await login.findByIdentifier(req.body?.email);
+  if (user && user.email) {
+    const url = await login.makeLink(user, 60 * MIN, lang(req.body.locale));
     await sendEmail({
       to: user.email,
-      subject: "Password reset",
-      text: `Reset link:\n${url}`,
+      subject: "Medicare: вход в кабинет",
+      text: `Здравствуйте!\n\nЧтобы войти в кабинет и задать новый пароль, откройте ссылку. Она действует один час:\n${url}\n\nЕсли вы этого не просили, просто удалите письмо.`,
     });
-
-    res.json({ message: "Reset email sent" });
-  } catch (err) {
-    console.error("FORGOT PASSWORD ERROR:", err);
-    res.status(500).json({ message: "Failed" });
   }
+  res.json({ ok: true, message: "Если такой адрес есть, письмо уже отправлено" });
 });
 
-/* ===================== RESET PASSWORD ===================== */
+/** One-time link from a letter or from a manager: log in, a new password is optional. */
+router.post("/link", limit("link", 10 * MIN, 20), async (req, res) => {
+  const user = await login.useLink(req.body || {});
+  res.json(await session.open(res, user, req));
+});
 
-router.post("/reset-password", async (req, res) => {
-  try {
-    const { token, id, password } = req.body;
-    if (!token || !id || !password) {
-      return res.status(400).json({ message: "Invalid request" });
-    }
-
-    const hashed = crypto.createHash("sha256").update(token).digest("hex");
-    const user = await User.findOne({
-      _id: id,
-      resetPasswordToken: hashed,
-      resetPasswordExpires: { $gt: Date.now() },
-    });
-
-    if (!user) return res.status(400).json({ message: "Token invalid" });
-
-    user.password = await bcrypt.hash(password, 10);
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpires = undefined;
-    await user.save();
-
-    const accessToken = createAccessToken(user._id);
-    await createAndSendRefreshToken(res, user, req);
-
-    res.json({ token: accessToken, message: "Password updated" });
-  } catch (err) {
-    console.error("RESET PASSWORD ERROR:", err);
-    res.status(500).json({ message: "Reset failed" });
-  }
+router.post("/reset-password", limit("link", 10 * MIN, 20), async (req, res) => {
+  const { id, token, password } = req.body || {};
+  login.checkPassword(password);
+  const user = await login.useLink({ id, token });
+  user.password = await login.hash(password);
+  user.passwordFreeUntil = undefined;
+  await user.save();
+  await session.closeAll(user._id);
+  const opened = await session.open(res, user, req);
+  res.json({ ...opened, token: opened.accessToken });
 });
 
 module.exports = router;

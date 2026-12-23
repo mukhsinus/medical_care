@@ -1,48 +1,34 @@
-// middleware/auth.js
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-module.exports = async function (req, res, next) {
-  let token = null;
+function bearer(req) {
+  const h = req.headers.authorization || "";
+  if (h.startsWith("Bearer ")) return h.slice(7).trim();
+  return req.cookies?.[process.env.COOKIE_NAME || "token"] || null;
+}
 
-  // 1. Сначала пробуем из Authorization заголовка (это наш accessToken из фронта)
-  if (req.headers.authorization?.startsWith('Bearer ')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  // 2. Если нет — пробуем из cookie (для старых сессий или refresh)
-  if (!token && req.cookies?.[process.env.COOKIE_NAME || 'token']) {
-    token = req.cookies[process.env.COOKIE_NAME || 'token'];
-  }
-
-  // 3. Если токена вообще нет
+/** Sets req.userId and req.user, or answers 401: then the site asks for a new access token and repeats. */
+async function readUser(req, res, required, next) {
+  const token = bearer(req);
   if (!token) {
-    return res.status(401).json({ message: 'Не авторизован: токен не найден' });
+    if (!required) return next();
+    return res.status(401).json({ code: "NO_SESSION", message: "Войдите в кабинет" });
   }
-
+  let id;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.id;  // ← теперь точно будет
-    req.tokenSource = token.length > 500 ? 'header' : 'cookie'; // для дебага (необязательно)
-    
-    // Fetch user object for role checks
-    try {
-      req.user = await User.findById(req.userId);
-      if (!req.user) {
-        console.error('[AUTH] User not found in DB:', req.userId);
-        return res.status(401).json({ message: 'Пользователь не найден' });
-      }
-    } catch (userErr) {
-      console.error('[AUTH] Failed to fetch user:', userErr.message);
-      return res.status(500).json({ message: 'Internal server error' });
-    }
-    
-    next();
-  } catch (err) {
-    console.error('[AUTH] Invalid token:', err.message, 'Token:', token?.substring(0, 50) + '...');
-    return res.status(401).json({ 
-      message: 'Токен недействителен или просрочен',
-      debug: process.env.NODE_ENV === 'development' ? err.message : undefined
-    });
+    id = jwt.verify(token, process.env.JWT_SECRET).id;
+  } catch {
+    return res.status(401).json({ code: "SESSION_EXPIRED", message: "Войдите ещё раз" });
   }
-};
+  const user = await User.findById(id);
+  if (!user) return res.status(401).json({ code: "NO_SESSION", message: "Войдите ещё раз" });
+  req.userId = String(user._id);
+  req.user = user;
+  next();
+}
+
+const auth = (req, res, next) => readUser(req, res, true, next);
+/** For pages open to everybody. A stale token still gets 401, or an order would silently lose its owner. */
+auth.optional = (req, res, next) => readUser(req, res, false, next);
+
+module.exports = auth;

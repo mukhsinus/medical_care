@@ -56,6 +56,8 @@ export function plain(text: string) {
     // one word, as in Russian: "non-sterile" is not a kind of sterile
     .replace(/\bnon[ -](?=steril)/g, "non")
     .replace(/\bsteril bolmagan/g, "nonsteril")
+    // the old site called this brand so
+    .replace(/\bone[ -]?aid\b/g, "own aid")
     .replace(/\s+/g, " ");
 }
 
@@ -201,7 +203,7 @@ const NOISE = new Set(
 );
 /** Said about almost everything: they neither help nor get in the way. */
 const SOFT = new Set(
-  "одноразов медицинск мед слойн трехслойн компонентн трехкомпонентн неопудрен опудрен текстурирован неанатомическ качествен обычн взросл плотн размер смотров р-р 3-х 2-х 3х 2х 3-хслойн disposable medical bir martalik martal tibbiy".split(" "),
+  "одноразов медицинск мед слойн трехслойн компонентн трехкомпонентн неопудрен опудрен текстурирован неанатомическ качествен обычн взросл плотн размер смотров р-р 3-х 2-х 3х 2х 3-хслойн disposable medical ply layer bir martalik martal tibbiy qavat".split(" "),
 );
 /** If the product is of this kind and the order does not say so, others come first. */
 const SPECIAL = ["детск", "инсулинов", "гипсов", "плазмен", "стоматологическ", "операц", "гепарин", "трансфузион"];
@@ -607,7 +609,11 @@ export function readOrder(text: string, prefer?: (id: string) => boolean): Order
 /** Search in the catalog: the same reading, but every product that fits. */
 export function findProducts(query: string): Product[] {
   const { found, rest } = marks(quantityOf(query).rest);
-  const words = [...new Set(wordsOf(rest).map(stem))];
+  const all = [...new Set(wordsOf(rest).map(stem))];
+  // "disposable", "3-ply": said of almost everything, so they only change the order
+  const exact = all.filter((w) => !isSoft(w));
+  const words = exact.length ? exact : all;
+  const soft = exact.length ? all.filter(isSoft) : [];
   if (!words.length && !found.size) return [];
   const out: { p: Product; score: number }[] = [];
   for (const entry of index) {
@@ -615,7 +621,7 @@ export function findProducts(query: string): Product[] {
     if (fits.some((f) => f < 0.5)) continue;
     const sized = [...found].filter((m) => (entry.product.sizes ?? []).some((z) => marksOf(z).marks.has(m)) || marks(say(entry.product.name, "ru")).found.has(m)).length;
     if (found.size && !sized) continue;
-    out.push({ p: entry.product, score: fits.reduce((a, b) => a + b, 0) / (words.length || 1) + sized * 0.2 + entry.rank * 0.01 });
+    out.push({ p: entry.product, score: fits.reduce((a, b) => a + b, 0) / (words.length || 1) + sized * 0.2 + soft.filter((w) => fit(w, entry) >= 0.5).length * 0.1 + entry.rank * 0.01 });
   }
   return out.sort((a, b) => b.score - a.score || a.p.id - b.p.id).map((x) => x.p);
 }

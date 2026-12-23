@@ -154,11 +154,24 @@ export const variantName = (v: Variant, lang: Lang) => [productName(v.product, l
 
 export const photoUrl = (photo: Photo, size: "s" | "l" = "s") => `/p/${photo[0]}-${size}.webp`;
 
-export function photosOf(v: Variant): Photo[] {
-  const own = v.product.colors?.find((c) => c.key === v.colour)?.photos ?? [];
-  const sized = v.size?.photos ?? [];
-  return own.length ? own : sized.length ? sized : v.product.photos;
+/**
+ * Photos of exactly this size and colour, or those that belong to no size in particular.
+ * If there are none, the nearest size is shown, and `other` says so: a buyer of medical
+ * goods must know that the picture is of another size.
+ */
+export function picturesOf(v: Variant): { list: Photo[]; other?: Size } {
+  const { sizes = [], colors = [], photos } = v.product;
+  const own = colors.find((c) => c.key === v.colour)?.photos;
+  if (own?.length) return { list: own };
+  if (v.size?.photos?.length) return { list: v.size.photos };
+  const taken = new Set([...sizes, ...colors].flatMap((x) => x.photos ?? []).map((f) => f[0]));
+  const common = photos.filter((f) => !taken.has(f[0]));
+  if (common.length || !v.size) return { list: common.length ? common : photos };
+  const at = sizes.indexOf(v.size);
+  const near = sizes.filter((s) => s.photos?.length).sort((a, b) => Math.abs(sizes.indexOf(a) - at) - Math.abs(sizes.indexOf(b) - at))[0];
+  return near ? { list: near.photos!, other: near } : { list: photos };
 }
+export const photosOf = (v: Variant) => picturesOf(v).list;
 
 /* ---------- colour means size ---------- */
 

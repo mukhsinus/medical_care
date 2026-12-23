@@ -1,4 +1,5 @@
 import { useParams } from "react-router";
+import { unbroken } from "@/lib/format";
 import { useHead } from "@/lib/head";
 import { L, useLang } from "@/state/lang";
 import NotFound from "./NotFound";
@@ -14,7 +15,9 @@ function Doc({ doc }: { doc: "privacy" | "terms" }) {
   useHead({ title: t.legal[doc] });
   return (
     <section className="page">
-      <h1 className="h1">{t.legal[doc]}</h1>
+      <h1 className="h1" style={unbroken(t.legal[doc])}>
+        {t.legal[doc]}
+      </h1>
       <nav className="cab-tabs" aria-label={t.legal[doc]}>
         {(["privacy", "terms"] as const).map((d) => (
           <L key={d} className="pill small line" to={`/legal/${d}`} aria-current={d === doc ? "page" : undefined}>

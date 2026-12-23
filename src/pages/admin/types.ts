@@ -58,4 +58,5 @@ export interface Company {
   director: string;
   phone: string;
   vat: string;
+  office: string;
 }

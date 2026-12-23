@@ -166,13 +166,23 @@ dialog::backdrop {
   padding: 0 var(--pad);
   background: #fff;
 }
+/* the sign and the word are two parts of one picture: on a narrow phone the word gives way */
 .logo {
+  --h: 36px;
   display: flex;
   flex: none;
+  height: var(--h);
 }
-.logo img {
-  width: auto;
-  height: 36px;
+.logo i {
+  height: var(--h);
+  background: url("@/assets/design/logo.webp") 0 0 / auto 100% no-repeat;
+}
+.logo-sign {
+  width: calc(var(--h) * 1.125);
+}
+.logo .logo-word {
+  width: calc(var(--h) * 3.984);
+  background-position: 100% 0;
 }
 .nav {
   display: flex;
@@ -418,6 +428,9 @@ dialog::backdrop {
   border-top: 2px solid var(--k);
   color: var(--grey);
   font-size: 16px;
+}
+.foot-firm {
+  flex-basis: 100%;
 }
 .foot-links {
   display: flex;
@@ -765,8 +778,12 @@ dialog::backdrop {
   .head {
     gap: 6px;
   }
-  .logo img {
-    height: 29px;
+  .logo {
+    --h: 29px;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    min-width: calc(var(--h) * 1.125);
+    overflow: hidden;
   }
   .head > .find,
   .head > .who {
@@ -796,11 +813,12 @@ dialog::backdrop {
     gap: 8px 28px;
     margin-top: 24px;
   }
+  /* --n: letters in the longest word, for headlines that may hold a very long one */
   .h1 {
-    font-size: 14.2vw;
+    font-size: min(14.2vw, calc(172vw / var(--n, 1)));
   }
   .h2 {
-    font-size: 14.2vw;
+    font-size: min(14.2vw, calc(158vw / var(--n, 1)));
   }
   .big {
     min-height: 66px;

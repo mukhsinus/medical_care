@@ -2,7 +2,7 @@ import { Suspense, use, useState } from "react";
 import type { CSSProperties } from "react";
 import { useSearchParams } from "react-router";
 import { renderWide, SCENES } from "@/lib/art";
-import { colourName, inSection, LIGHT, mix, paint, photosOf, photoUrl, productName, say, section, sizeName, splitName, variantId, variantLabel, variantName, variants, variantsOf } from "@/lib/catalog";
+import { colourName, inSection, LIGHT, mix, paint, photoUrl, picturesOf, productName, say, section, sizeName, splitName, variantId, variantLabel, variantName, variants, variantsOf } from "@/lib/catalog";
 import type { Lang, Photo, Product, Variant } from "@/lib/catalog";
 import { money, readQty } from "@/lib/format";
 import { isInStock, perUnit, stepOf } from "@/lib/goods";
@@ -62,7 +62,8 @@ export function ProductPage({ p }: { p: Product }) {
   const step = stepOf(v, shop);
   const state = availability(v, shop);
   const there = inStock(v, shop);
-  const photos = photosOf(v);
+  const { list: photos, other } = picturesOf(v);
+  const note = other && t.product.otherPhoto(sizeName(other, lang));
   const button = front === LIGHT ? "white" : "dark";
 
   const [title, description] = t.meta.product(variantName(v, lang), money(price, lang));
@@ -138,7 +139,7 @@ export function ProductPage({ p }: { p: Product }) {
             </div>
           </div>
         </div>
-        {!scene && photos.length > 0 && <Photos key={photos[0][0]} photos={photos} alt={variantName(v, lang)} />}
+        {!scene && photos.length > 0 && <Photos key={photos[0][0]} photos={photos} alt={note ?? variantName(v, lang)} note={note} />}
       </section>
 
       <section className="more" data-photos={Boolean(scene)}>
@@ -146,7 +147,8 @@ export function ProductPage({ p }: { p: Product }) {
           <div className="more-photos" style={{ background: mix(back, "#ffffff", 0.68) }}>
             {photos.slice(0, 2).map((f, i) => (
               <div key={f[0]} className="more-card" style={{ "--r": `${i ? 4 : -5}deg` } as CSSProperties}>
-                <img src={photoUrl(f, "l")} width={f[1]} height={f[2]} alt={t.product.photo(variantName(v, lang))} loading="lazy" />
+                <img src={photoUrl(f, "l")} width={f[1]} height={f[2]} alt={t.product.photo(note ?? variantName(v, lang))} loading="lazy" />
+                {note && !i && <span className="good-note">{note}</span>}
               </div>
             ))}
             {!photos.length && <p className="lead">{t.product.noPhoto(sizeName(v.size, lang))}</p>}
@@ -161,7 +163,7 @@ export function ProductPage({ p }: { p: Product }) {
       </section>
 
       <Alternatives v={v} qty={qty} />
-      <Offer v={v} price={price} lang={lang} photo={photos[0]} there={there} />
+      <Offer v={v} price={price} lang={lang} photo={other ? undefined : photos[0]} there={there} />
     </>
   );
 }
@@ -222,7 +224,7 @@ function Backdrop({ v, lang }: { v: Variant; lang: Lang }) {
   );
 }
 
-function Photos({ photos, alt }: { photos: Photo[]; alt: string }) {
+function Photos({ photos, alt, note }: { photos: Photo[]; alt: string; note?: string }) {
   const { t } = useLang();
   const [at, setAt] = useState(0);
   const f = photos[at];
@@ -232,10 +234,14 @@ function Photos({ photos, alt }: { photos: Photo[]; alt: string }) {
       {photos.length > 1 ? (
         <button className="good-card" type="button" aria-label={t.product.nextPhoto} onClick={() => setAt((at + 1) % photos.length)}>
           {picture}
+          {note && <span className="good-note">{note}</span>}
           <span className="good-count">{`${at + 1} / ${photos.length}`}</span>
         </button>
       ) : (
-        <div className="good-card">{picture}</div>
+        <div className="good-card">
+          {picture}
+          {note && <span className="good-note">{note}</span>}
+        </div>
       )}
       {photos.length > 1 && (
         <div className="good-thumbs">

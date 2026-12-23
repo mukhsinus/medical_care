@@ -560,6 +560,20 @@ a.sizes-own {
   font-weight: 650;
   color: var(--grey);
 }
+/* the photo is of another size */
+.good-note {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  padding: 9px 14px 10px;
+  background: var(--k);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
 @keyframes card-in {
   from {
     opacity: 0;
@@ -1145,6 +1159,10 @@ a.sizes-own {
   .more-photos {
     min-height: 340px;
     padding: 24px 0;
+  }
+  .good-note {
+    padding: 6px 10px 7px;
+    font-size: 14px;
   }
   .more-card {
     width: 180px;

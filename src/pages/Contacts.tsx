@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useHead } from "@/lib/head";
 import { isOpen } from "@/lib/hours";
 import { useLang } from "@/state/lang";
+import { useShop } from "@/state/shop";
 import { PHONE, PHONE_LINK } from "@/ui/Header";
 import { Arrow, Down } from "@/ui/icons";
 
@@ -20,6 +21,7 @@ export default function Contacts() {
   const { t } = useLang();
   const c = t.contacts;
   const open = isOpen();
+  const { office } = useShop();
   useHead({ title: t.nav.contacts, description: `${c.title}: ${PHONE}. ${t.foot.hours}` });
   return (
     <div className="contacts">
@@ -74,7 +76,7 @@ export default function Contacts() {
         </div>
         <div>
           <h2 className="h3">{c.office}</h2>
-          <p>{c.officeText}</p>
+          <p>{office || c.officeText}</p>
           <a className="go" href={MAP} target="_blank" rel="noreferrer">
             {c.route} <Arrow />
           </a>

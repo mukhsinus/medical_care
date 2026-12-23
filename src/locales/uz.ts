@@ -49,7 +49,7 @@ const uz: Dict = {
     empty: "hozircha bo‘sh",
     need: (left) => `yana ${left}`,
     toOrder: " kerak",
-    ready: "buyurtma bersa bo‘ladi",
+    ready: "buyurtma bering",
   },
   undo: { back: "Qaytarish", added: (what) => `${what} qutida`, removed: (what) => `Olib tashlandi: ${what}`, cleared: "Quti bo‘shatildi" },
 
@@ -182,6 +182,7 @@ const uz: Dict = {
     more: "Ko‘paytirish",
     less: "Kamaytirish",
     noPhoto: (size) => `${size} o‘lchamining surati hali yo‘q`,
+    otherPhoto: (size) => `Suratda boshqa o‘lcham: ${size}`,
     nextPhoto: "Keyingi surat",
     photo: (what) => `Surat: ${what}`,
     pack: "Qadoqda",
@@ -257,7 +258,7 @@ const uz: Dict = {
     orderPay: (sum) => `Buyurtma berish va\u00a0to‘lash, ${sum}`,
     short: (left) => `Yana ${left} kerak`,
     sending: "Yuboryapmiz…",
-    after: "Ish vaqtida qo‘ng‘iroq qilamiz, muddatni tasdiqlab, hisob yuboramiz. Yetkazib berish 24–72\u00a0soat.",
+    after: "Ish vaqtida qo‘ng‘iroq qilamiz: muddatni tasdiqlaymiz, yetkazib berish narxini aytamiz va hisobni yuboramiz. 24–72 soatda yetkazamiz.",
     agree: "Tugmani bossangiz, quyidagilarga rozi bo‘lasiz:",
     agreeTerms: "shartlar",
     agreePrivacy: "ma’lumotlarni qayta ishlash",
@@ -495,6 +496,7 @@ const uz: Dict = {
     faq: "Ko‘p so‘raladigan savollar",
     questions: [
       ["Yetkazib berishni qancha kutaman?", "Odatda O‘zbekiston bo‘ylab 1–3\u00a0ish kuni. Toshkentda o‘sha kunning o‘zida yetkazishga kelishish mumkin."],
+      ["Yetkazib berish qancha turadi?", "Buyurtmani tasdiqlash uchun qo‘ng‘iroq qilganda aytamiz."],
       ["Nega buyurtma 500\u00a0000\u00a0so‘mdan?", "Biz ulgurji sotamiz. Eng kam summagacha qancha qolgani qutida doim ko‘rinib turadi."],
       ["“Buyurtma asosida” nima degani?", "Mahsulot hozir omborda yo‘q. Uni keltiramiz va\u00a0buyurtmani tasdiqlash uchun qo‘ng‘iroq qilganda muddatini aytamiz."],
       ["Buyurtmam qayerda ekanini qanday bilaman?", "Holati buyurtma sahifasida va\u00a0kabinetda ko‘rinadi. O‘sha yerda Telegram xabarlarini ham yoqish mumkin."],

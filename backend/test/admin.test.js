@@ -116,10 +116,13 @@ test("company details turn the request into an invoice", async () => {
   const invoice = async () => (await call("GET", "/api/shop/config")).data.invoice;
   assert.equal((await api("GET", "/company")).data.complete, false);
   assert.equal(await invoice(), false);
-  const saved = await api("PUT", "/company", { name: "ООО «Медикер»", inn: "300000000", bank: "Банк", account: "20208000", mfo: "00873", extra: "x" });
+  const saved = await api("PUT", "/company", { name: "ООО «Медикер»", inn: "300000000", bank: "Банк", account: "20208000", mfo: "00873", office: "Ташкент, ул. Пробная, 1", extra: "x" });
   assert.equal(saved.data.complete, true);
   assert.equal(saved.data.company.extra, undefined);
   assert.equal(await invoice(), true);
+  const { data: shown } = await call("GET", "/api/shop/config");
+  assert.deepEqual([shown.company, shown.office], [{ name: "ООО «Медикер»", inn: "300000000", address: "" }, "Ташкент, ул. Пробная, 1"]);
+  assert.equal(JSON.stringify(shown).includes("20208000"), false, "the account number is not for everybody");
   const { order: o } = await order({ contact: { ...contact, phone: "901000006" } });
   const pdf = await call("GET", `/api/orders/${o.id}/invoice.pdf?k=${o.key}`);
   assert.match(decodeURIComponent(pdf.headers.get("content-disposition")), /Счёт на оплату/);

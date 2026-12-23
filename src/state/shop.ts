@@ -24,10 +24,14 @@ interface Shop {
   mail: boolean;
   /** Company details are filled in, so the PDF of an order is an invoice, not just a request. */
   invoice: boolean;
+  /** Who sells, once the details are typed in by a manager. */
+  company: { name: string; inn: string; address: string } | null;
+  /** The address for visitors. */
+  office: string;
 }
 
 const CACHE = "mc_shop";
-const empty: Shop = { live: false, items: {}, minOrder: 500_000, payments: [], bot: null, mail: false, invoice: false };
+const empty: Shop = { live: false, items: {}, minOrder: 500_000, payments: [], bot: null, mail: false, invoice: false, company: null, office: "" };
 const store = createStore<Shop>({ ...empty, ...load<Partial<Shop>>(CACHE, {}), live: false });
 
 let loaded = 0;
@@ -37,11 +41,11 @@ export function loadShop(force = false) {
   if (!force && Date.now() - loaded < 60_000) return Promise.resolve();
   busy = Promise.all([
     api<{ items: Record<string, StockRow> }>("/api/stock/public"),
-    api<Pick<Shop, "minOrder" | "payments" | "bot" | "mail" | "invoice">>("/api/shop/config"),
+    api<Omit<Shop, "live" | "items">>("/api/shop/config"),
   ])
     .then(([stock, config]) => {
       loaded = Date.now();
-      const next = { live: true, items: stock.items, minOrder: config.minOrder, payments: config.payments, bot: config.bot, mail: config.mail, invoice: config.invoice };
+      const next = { ...empty, ...config, live: true, items: stock.items };
       store.set(next);
       save(CACHE, next);
     })

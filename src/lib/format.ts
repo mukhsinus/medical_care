@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Lang } from "./catalog";
 
 const THIN = "\u202f";
@@ -76,3 +77,6 @@ export const phoneReady = (text: string) => {
 /** The number while it is being typed: a character that was just deleted is not written back. */
 export const typePhone = (text: string, before: string) =>
   text.length < before.length ? text : formatPhone(text) || text.replace(/[^\d+]/g, "");
+
+/** Letters in the longest piece that cannot be broken: `--n` of a big headline, so that it fits a phone. */
+export const unbroken = (text: string) => ({ "--n": Math.max(...text.split(/[ \n]/).map((piece) => piece.length)) }) as CSSProperties;

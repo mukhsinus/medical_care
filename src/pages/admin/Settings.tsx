@@ -47,11 +47,26 @@ function Requisites() {
       })
       .catch((e) => setError(sayError(e, t)));
   }, [setError, t]);
+  const field = ([key, label, placeholder]: (typeof FIELDS)[number]) =>
+    company && (
+      <Field
+        key={key}
+        label={label}
+        placeholder={placeholder}
+        value={company[key]}
+        maxLength={300}
+        set={(value) => {
+          setSaved(false);
+          setCompany({ ...company, [key]: value });
+        }}
+      />
+    );
   return (
     <section>
       <h2 className="cab-h">Реквизиты для счёта</h2>
       <p className="lead adm-lead">
-        {complete ? "Реквизиты заполнены: клиенты скачивают счёт на оплату." : "Пока нет названия, ИНН, банка, счёта и МФО, вместо счёта клиент скачивает «Заявку» без реквизитов."}
+        {complete ? "Реквизиты заполнены: клиенты скачивают счёт на оплату." : "Пока нет названия, ИНН, банка, счёта и МФО, вместо счёта клиент скачивает «Заявку» без реквизитов."}{" "}
+        Название, ИНН и юридический адрес видны всем внизу сайта, банковские данные только в счёте.
       </p>
       {company && (
         <form
@@ -67,19 +82,7 @@ function Requisites() {
             });
           }}
         >
-          {FIELDS.map(([key, label, placeholder]) => (
-            <Field
-              key={key}
-              label={label}
-              placeholder={placeholder}
-              value={company[key]}
-              maxLength={300}
-              set={(value) => {
-                setSaved(false);
-                setCompany({ ...company, [key]: value });
-              }}
-            />
-          ))}
+          {FIELDS.map(field)}
           <label className="switch switch-text">
             <input
               type="checkbox"
@@ -92,6 +95,7 @@ function Requisites() {
             <i />
             Плательщик НДС: выделять НДС 12% в счёте
           </label>
+          {field(["office", "Адрес офиса для клиентов, виден в контактах", "улица, дом, ориентир"])}
           <button className="pill dark" type="submit" disabled={busy}>
             {saved ? "Сохранено" : "Сохранить"}
           </button>

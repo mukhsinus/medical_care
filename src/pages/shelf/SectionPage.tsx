@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { renderWide } from "@/lib/art";
 import { inSection, sections } from "@/lib/catalog";
 import type { Section, Unit } from "@/lib/catalog";
-import { money } from "@/lib/format";
+import { money, unbroken } from "@/lib/format";
 import { isInStock } from "@/lib/goods";
 import { useHead } from "@/lib/head";
 import { tableOf, variantsIn } from "@/lib/tables";
@@ -41,7 +41,9 @@ export function SectionPage({ s }: { s: Section }) {
           <SizeTable s={s} name={name} table={table} corner={words.corner} />
           <InBox table={table} what={words.what} unit={s.key === "glove" || s.key === "lab" ? "pack" : "pcs"} />
           <section className="rest">
-            <h2 className="h2">{words.rest}</h2>
+            <h2 className="h2" style={unbroken(words.rest)}>
+              {words.rest}
+            </h2>
             <Strips items={items} />
           </section>
         </>

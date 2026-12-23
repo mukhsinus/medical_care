@@ -167,6 +167,13 @@ test("catalog search finds every form of a word", () => {
   assert.ok(ids("тонометр").includes(178));
   assert.ok(ids("132/20").length >= 6);
   assert.equal(ids("холодильник").length, 0);
+  // searches that found nothing on the old site
+  assert.ok(ids("градусник").length >= 1);
+  for (const q of ["маска 3 слойная", "маски медицинские трёхслойные", "маска 3-х слойная", "mask 3 ply", "3 qavatli niqob"]) assert.ok(ids(q).filter((id) => id >= 182 && id <= 186).length >= 3, q);
+  assert.ok(ids("перчатки м").includes(20));
+  assert.deepEqual(ids("one aid"), ids("own aid"));
+  assert.ok(ids("own aid").length >= 3);
+  assert.ok(ids("одноразовый").length >= 5, "a soft word alone still finds something");
 });
 
 /** Columns copied from a spreadsheet, the way they come from the clipboard. */

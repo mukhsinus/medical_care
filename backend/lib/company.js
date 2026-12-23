@@ -12,6 +12,7 @@ const FIELDS = {
   director: 120,
   phone: 60,
   vat: 5, // "yes" when the company pays VAT, otherwise empty
+  office: 300, // where clients can come; not a part of the invoice
 };
 
 async function getCompany() {
@@ -31,4 +32,7 @@ async function saveCompany(body, userId) {
 /** Enough to ask for a bank transfer. */
 const isComplete = (c) => !!(c.name && c.inn && c.bank && c.account && c.mfo);
 
-module.exports = { FIELDS, getCompany, saveCompany, isComplete };
+/** What the site shows to everybody; the bank details stay in the invoice. */
+const publicPart = (c) => ({ company: c.name && c.inn ? { name: c.name, inn: c.inn, address: c.address } : null, office: c.office });
+
+module.exports = { publicPart, FIELDS, getCompany, saveCompany, isComplete };

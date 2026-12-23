@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import logo from "@/assets/design/logo.webp";
 import { inSection, LANGS, sections } from "@/lib/catalog";
 import type { Lang } from "@/lib/catalog";
 import { fmt, money } from "@/lib/format";
@@ -32,7 +31,8 @@ export function Header() {
           <Burger />
         </button>
         <L to="/" className="logo" aria-label={t.nav.home}>
-          <img src={logo} alt="Medicare" width={184} height={36} />
+          <i className="logo-sign" />
+          <i className="logo-word" />
         </L>
         <nav className="nav" aria-label={t.nav.main}>
           <L to="/catalog" aria-current={inCatalog && !stock ? "page" : undefined}>

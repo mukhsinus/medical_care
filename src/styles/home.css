@@ -601,6 +601,7 @@
   align-items: center;
   gap: 56px 6vw;
   margin-top: 112px;
+  overflow: hidden;
   padding: 96px var(--pad) 104px;
   background: var(--k);
   color: #fff;
@@ -654,9 +655,14 @@
 }
 .paper-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
   gap: 16px;
+}
+.paper-top > div {
+  flex: 1;
+  min-width: 0;
 }
 .paper-top img {
   width: auto;

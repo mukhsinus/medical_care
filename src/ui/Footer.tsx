@@ -1,8 +1,10 @@
 import { L, useLang } from "@/state/lang";
+import { useShop } from "@/state/shop";
 import { PHONE, PHONE_LINK } from "./Header";
 
 export function Footer() {
   const { t } = useLang();
+  const firm = useShop((s) => s.company);
   return (
     <footer className="foot">
       <a className="foot-num" href={PHONE_LINK}>
@@ -28,6 +30,12 @@ export function Footer() {
         <span>
           {t.foot.made} <a href="https://pakhlavon.dev">pakhlavon.dev</a> & <a href="https://mukhsinus.dev">mukhsinus.dev</a>
         </span>
+        {firm && (
+          <span className="foot-firm">
+            {firm.name}, {t.box.inn} {firm.inn}
+            {firm.address && `, ${firm.address}`}
+          </span>
+        )}
       </div>
     </footer>
   );

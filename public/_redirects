@@ -1,1 +1,11 @@
-/*    /index.html   200
+# Addresses of the pages, for Cloudflare Pages: each of them is given index.html.
+# Everything else that is not a file gets 404.html, the same page with an honest status. A photo or a script
+# that is gone is then an error that nobody keeps, and not a page kept in its place for a year.
+/ru       /  200
+/uz       /  200
+/en       /  200
+/admin    /  200
+/ru/*     /  200
+/uz/*     /  200
+/en/*     /  200
+/admin/*  /  200

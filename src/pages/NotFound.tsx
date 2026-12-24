@@ -1,24 +1,25 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useHead } from "@/lib/head";
+import { L, useLang } from "@/state/lang";
+import { openQuick } from "@/ui/quick";
 
-const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
+export default function NotFound() {
+  const { t } = useLang();
+  useHead({ title: t.missing.title, hidden: true });
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-gray-600">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 underline hover:text-blue-700">
-          Return to Home
-        </a>
+    <section className="missing">
+      <h1 className="h1">{t.missing.title}</h1>
+      <p className="lead">{t.missing.text}</p>
+      <div className="row-gap">
+        <button className="pill dark" type="button" onClick={() => openQuick()}>
+          {t.nav.quick}
+        </button>
+        <L className="pill line" to="/catalog">
+          {t.nav.catalog}
+        </L>
+        <L className="pill line" to="/">
+          {t.missing.home}
+        </L>
       </div>
-    </div>
+    </section>
   );
-};
-
-export default NotFound;
+}

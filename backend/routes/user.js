@@ -1,156 +1,93 @@
-// backend/routes/user.js
+/** The personal account. */
 const express = require("express");
-const router = express.Router();
-const auth = require("../middleware/auth");
 const bcrypt = require("bcryptjs");
-const User = require("../models/User");
+const auth = require("../middleware/auth");
+const login = require("../lib/login");
+const session = require("../lib/session");
+const orders = require("../lib/orders");
 const Order = require("../models/Order");
-const { sendNotification } = require("../utils/telegramNotifier");
+const TelegramChat = require("../models/TelegramChat");
+const { ApiError } = require("../lib/errors");
+const { normalizePhone } = require("../lib/phone");
+const { clean } = require("../lib/text");
 
-// Все роуты защищены
+const router = express.Router();
 router.use(auth);
 
-/**
- * GET /api/user/me
- * Вернуть профиль текущего пользователя (включая address)
- */
 router.get("/me", async (req, res) => {
-  try {
-    const user = await User.findById(req.userId).select(
-      "-password -resetPasswordToken -resetPasswordExpires"
-    );
-    if (!user)
-      return res.status(404).json({ message: "Пользователь не найден" });
-    
-    // Explicitly include role in response
-    res.json({ 
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role || "user",
-        address: user.address,
-      }
-    });
-  } catch (err) {
-    console.error("GET /me error:", err);
-    res.status(500).json({ message: "Ошибка при получении профиля" });
-  }
+  const [bot, chat] = await Promise.all([login.botName(), TelegramChat.findOne({ phone: req.user.phone }).lean()]);
+  res.json({ user: { ...session.publicUser(req.user), telegram: !!chat }, bot });
 });
 
-/**
- * GET /api/user/orders
- * Вернуть список заказов (без изменений)
- */
 router.get("/orders", async (req, res) => {
-  try {
-    const orders = await Order.find({ userId: req.userId }).sort({
-      createdAt: -1,
-    });
-    res.json({ orders });
-  } catch (err) {
-    console.error("GET /orders error:", err);
-    res.status(500).json({ message: "Ошибка при получении заказов" });
-  }
+  const list = await Order.find({ userId: req.user._id }).sort({ createdAt: -1 }).limit(500);
+  res.json({ orders: list.map((o) => orders.viewOrder(o)) });
 });
 
-/**
- * PATCH /api/user/profile
- * Обновление профиля: name, phone, address (street, city, zip)
- */
+/** Only the fields that came are changed; an empty string clears a field. */
 router.patch("/profile", async (req, res) => {
-  try {
-    const { name, phone, address } = req.body;
-    console.log("PATCH /profile received:");
-    console.log("  req.userId:", req.userId);
-    console.log("  name:", name);
-    console.log("  phone:", phone);
-    console.log("  address:", JSON.stringify(address, null, 2));
+  const user = req.user;
+  const body = req.body || {};
+  const has = (key) => body[key] !== undefined && body[key] !== null;
 
-    // Валидация
-    if (!name) return res.status(400).json({ message: "Name is required" });
-
-    if (address && typeof address !== "object") {
-      return res.status(400).json({ message: "Address must be an object" });
-    }
-
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    console.log("Found user before update:", { _id: user._id, address: user.address });
-
-    // Обновляем только переданные поля
+  if (has("name")) {
+    const name = clean(body.name, 120);
+    if (name.length < 2) throw new ApiError(400, "NEED_NAME", "Напишите, как к вам обращаться");
     user.name = name;
-    if (typeof phone !== "undefined") user.phone = phone || null;
-
-    if (address) {
-      user.address = user.address || {};
-      if (typeof address.house !== "undefined")
-        user.address.house = address.house || null;
-      if (typeof address.street !== "undefined")
-        user.address.street = address.street || null;
-      if (typeof address.city !== "undefined")
-        user.address.city = address.city || null;
-      if (typeof address.zip !== "undefined")
-        user.address.zip = address.zip || null;
-    }
-
-    console.log("User before save:", { _id: user._id, address: user.address });
-
-    await user.save();
-    console.log("User after save:", { _id: user._id, address: user.address });
-
-    // Безопасный ответ (без пароля)
-    const safeUser = {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone || "",
-      address: {
-        house: user.address?.house || "",
-        street: user.address?.street || "",
-        city: user.address?.city || "",
-        zip: user.address?.zip || "",
-      },
-    };
-
-    res.json({ user: safeUser });
-  } catch (err) {
-    console.error("PROFILE UPDATE ERROR:", err);
-    res.status(500).json({ message: "Error updating profile" });
   }
+  if (has("email")) {
+    user.email = login.normalizeEmail(body.email) || undefined;
+    if (user.email && (await login.findByEmail(user.email, user._id))) throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
+  }
+  if (has("phone")) {
+    const phone = normalizePhone(body.phone);
+    if (!phone) throw new ApiError(400, "BAD_PHONE", "Проверьте номер телефона");
+    if (phone !== normalizePhone(user.phone)) {
+      const other = await login.findByPhone(phone);
+      if (other && String(other._id) !== String(user._id))
+        throw new ApiError(409, "PHONE_TAKEN", "Этот номер уже занят другим кабинетом");
+      user.phoneVerified = false; // the new number has to be confirmed again
+    }
+    user.phone = phone;
+  }
+  if (has("company")) user.company = clean(body.company, 200) || undefined;
+  if (has("inn")) user.inn = clean(body.inn, 20).replace(/\D/g, "") || undefined;
+  if (has("addressText")) user.addressText = clean(body.addressText, 400) || undefined;
+  if (body.address && typeof body.address === "object") {
+    // the form of the old site: four separate fields
+    for (const key of ["house", "street", "city", "zip"])
+      if (body.address[key] !== undefined) user.set(`address.${key}`, clean(body.address[key], 200) || undefined);
+    user.addressText = session.oldAddress(user.address) || undefined;
+  }
+
+  try {
+    await user.save();
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    if (err.keyPattern && err.keyPattern.phone) throw new ApiError(409, "PHONE_TAKEN", "Этот номер уже занят другим кабинетом");
+    throw new ApiError(409, "EMAIL_TAKEN", "Эта почта уже занята");
+  }
+  res.json({ user: { ...session.publicUser(user), _id: String(user._id) } });
 });
 
 /**
- * PATCH /api/user/password
- * Смена пароля (без изменений)
+ * Set or change the password. The old one is asked for unless there is none, or the
+ * person has just come in with a code or a one-time link.
  */
 router.patch("/password", async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
-      return res
-        .status(400)
-        .json({ message: "Current and new passwords required" });
-    }
-
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    const matched = await bcrypt.compare(currentPassword, user.password);
-    if (!matched)
-      return res.status(400).json({ message: "Current password incorrect" });
-
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(newPassword, salt);
-    await user.save();
-
-    res.json({ message: "Password updated" });
-  } catch (err) {
-    console.error("PASSWORD CHANGE ERROR:", err);
-    res.status(500).json({ message: "Error changing password" });
+  const { currentPassword, newPassword } = req.body || {};
+  login.checkPassword(newPassword);
+  const user = req.user;
+  if (!session.publicUser(user).canSetPassword) {
+    const ok = typeof currentPassword === "string" && (await bcrypt.compare(currentPassword, user.password));
+    if (!ok) throw new ApiError(400, "BAD_PASSWORD", "Старый пароль не подходит");
   }
+  user.password = await login.hash(newPassword);
+  user.passwordFreeUntil = undefined;
+  await user.save();
+  // everybody else who was logged in with the old password is out, this browser stays
+  await session.closeAll(user._id);
+  res.json({ message: "Пароль сохранён", ...(await session.open(res, user, req)) });
 });
 
 module.exports = router;

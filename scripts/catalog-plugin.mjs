@@ -5,9 +5,9 @@
  *   virtual:texts/ru     descriptions in one language, loaded only on a product page
  *
  * Photo names are replaced by [id, width, height] from src/data/photos.json, which
- * scripts/photos.mjs keeps up to date. A build also gets a fresh sitemap.xml.
+ * scripts/photos.mjs keeps up to date. A build also gets a fresh sitemap.xml and 404.html.
  */
-import { readFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,6 +74,10 @@ export default function catalogPlugin() {
     },
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: await sitemap() });
+    },
+    /** For addresses that no file and no line of public/_redirects answers. */
+    async writeBundle({ dir }) {
+      await copyFile(path.join(dir, "index.html"), path.join(dir, "404.html"));
     },
   };
 }

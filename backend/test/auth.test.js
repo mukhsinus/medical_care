@@ -70,6 +70,15 @@ test("guessing a password is stopped", async () => {
   assert.ok(last.data.wait > 0);
 });
 
+test("one client's attempts do not close the door for the others behind the same proxy", async () => {
+  const ask = (client) =>
+    h.call("POST", "/api/auth/forgot-password", { email: "nobody@mail.uz" }, { headers: { "X-Real-IP": "172.68.12.4", "CF-Connecting-IP": client } });
+  let last;
+  for (let i = 0; i < 6; i++) last = await ask("213.230.90.7");
+  assert.equal(last.status, 429);
+  assert.notEqual((await ask("213.230.90.8")).status, 429);
+});
+
 test("a refresh token is exchanged, two tabs do not log each other out", async () => {
   const s = await signup("903000002");
   const [a, b] = await Promise.all([post("refresh", { refreshToken: s.refreshToken }), post("refresh", { refreshToken: s.refreshToken })]);

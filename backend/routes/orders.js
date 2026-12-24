@@ -121,7 +121,6 @@ router.get("/:id/invoice.pdf", auth.optional, async (req, res) => {
   res.set({
     "Content-Type": "application/pdf",
     "Content-Disposition": `inline; filename="medicare-${orders.labelOf(order)}.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`,
-    "Cache-Control": "private, no-store",
   });
   res.send(buffer);
 });

@@ -7,6 +7,7 @@ const Order = require("../models/Order");
 const Counter = require("../models/Counter");
 const TelegramChat = require("../models/TelegramChat");
 const catalog = require("./catalog");
+const { clientIp } = require("./clientIp");
 const payments = require("./payments");
 const stock = require("./stock");
 const { ApiError } = require("./errors");
@@ -147,7 +148,7 @@ async function createOrder({ body, user, req, skipMinimum = false }) {
     paymentProvider: provider,
     paymentStatus: "pending",
     customer: contact,
-    meta: { ip: req && req.ip, userAgent: req && clean(req.headers["user-agent"], 300) },
+    meta: { ip: req && clientIp(req), userAgent: req && clean(req.headers["user-agent"], 300) },
   };
   for (let attempt = 0; ; attempt++) {
     try {

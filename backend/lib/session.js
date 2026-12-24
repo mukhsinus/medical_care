@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const RefreshToken = require("../models/RefreshToken");
 const User = require("../models/User");
+const { clientIp } = require("./clientIp");
 const { isDev } = require("./env");
 
 const ACCESS_TTL = "15m";
@@ -40,7 +41,7 @@ async function saveRefreshToken(token, user, req) {
   await RefreshToken.create({
     token,
     userId: user._id,
-    ip: req.ip,
+    ip: clientIp(req),
     userAgent: String(req.get("User-Agent") || "").slice(0, 300),
     expiresAt: new Date(Date.now() + REFRESH_MS),
   });

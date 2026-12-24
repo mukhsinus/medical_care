@@ -3,6 +3,7 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const payme = require("./services/payme");
+const { clientIp } = require("./lib/clientIp");
 const { ApiError } = require("./lib/errors");
 const { isDev } = require("./lib/env");
 const payments = require("./lib/payments");
@@ -20,7 +21,7 @@ const ORIGINS = [
 function createApp() {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", 1); // Railway stands in front: req.ip is the client, not the proxy
+  app.set("trust proxy", 1); // Railway stands in front; the client's address comes from lib/clientIp
 
   const allowed = new Set([...ORIGINS, process.env.FRONTEND_URL, ...(process.env.CORS_ORIGINS || "").split(",")].filter(Boolean).map((s) => s.trim().replace(/\/+$/, "")));
   app.use(
@@ -33,7 +34,8 @@ function createApp() {
     })
   );
   app.use((req, res, next) => {
-    res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
+    // orders and invoices are private; without no-store Cloudflare keeps answers of addresses such as invoice.pdf
+    res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" });
     next();
   });
   app.use(express.json({ limit: "2mb" }));
@@ -41,7 +43,8 @@ function createApp() {
   app.use(cookieParser());
 
   app.get("/api/health", (req, res) => {
-    res.json({ ok: true, env: process.env.NODE_ENV || "production", time: new Date().toISOString() });
+    // `ip` is the caller's own address: when it is not, limits count everyone behind one proxy as one client
+    res.json({ ok: true, env: process.env.NODE_ENV || "production", time: new Date().toISOString(), ip: clientIp(req) });
   });
 
   app.use("/api/auth", require("./routes/auth"));

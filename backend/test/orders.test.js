@@ -184,7 +184,9 @@ test("the PDF is a request until company details are known, then an invoice", as
   r = await call("GET", `/api/orders/${o.id}/invoice.pdf?k=${o.key}&lang=en`);
   for (const k of ["NAME", "INN", "BANK", "ACCOUNT", "MFO"]) delete process.env[`COMPANY_${k}`];
   assert.match(decodeURIComponent(r.headers.get("content-disposition")), new RegExp(`Invoice ${o.number}.pdf`));
-  assert.equal((await call("GET", `/api/orders/${o.id}/invoice.pdf`)).status, 404);
+  const refused = await call("GET", `/api/orders/${o.id}/invoice.pdf`);
+  assert.equal(refused.status, 404);
+  for (const answer of [r, refused]) assert.equal(answer.headers.get("cache-control"), "no-store", "nobody on the way keeps it");
 });
 
 test("the previous site can still order through /api/payments/create", async () => {

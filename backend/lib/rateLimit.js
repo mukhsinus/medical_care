@@ -1,4 +1,6 @@
 /** Small in-memory limiter: enough for one server process, needs no extra service. */
+const { clientIp } = require("./clientIp");
+
 const buckets = new Map();
 
 function hit(key, windowMs, max) {
@@ -12,8 +14,8 @@ function hit(key, windowMs, max) {
   return b.n <= max ? 0 : Math.ceil((b.until - now) / 1000);
 }
 
-/** Express middleware. `by` returns what to count: the address by default. */
-const limit = (name, windowMs, max, by = (req) => req.ip) => (req, res, next) => {
+/** Express middleware. `by` returns what to count: the client's address by default. */
+const limit = (name, windowMs, max, by = clientIp) => (req, res, next) => {
   const who = by(req);
   if (!who) return next();
   const wait = hit(`${name}:${who}`, windowMs, max);

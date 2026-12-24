@@ -3,7 +3,6 @@
  * request with the same goods and sums, so nobody pays to unknown details.
  */
 const path = require("path");
-const PDFDocument = require("pdfkit");
 const catalog = require("./catalog");
 const { getCompany, isComplete } = require("./company");
 const { labelOf, isPaid } = require("./orders");
@@ -39,6 +38,8 @@ const INK = "#0b1420", SOFT = "#5b6776", LINE = "#d5dbe2", RED = "#d02830";
 const LEFT = 42, RIGHT = 553, WIDTH = RIGHT - LEFT;
 
 async function invoicePdf(order, wanted) {
+  // its fonts library is an ES module: require() of such ones fails before Node 20.19 and 22.12, import() never does
+  const { default: PDFDocument } = await import("pdfkit");
   const locale = catalog.lang(wanted || order.locale);
   const t = T[locale];
   const company = await getCompany();
